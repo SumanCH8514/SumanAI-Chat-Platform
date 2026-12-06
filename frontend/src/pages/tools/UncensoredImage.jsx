@@ -4,7 +4,7 @@ import {
   Home, BookOpen, ExternalLink, Image as ImageIcon,
   Flame, Zap, Sparkles, Wand2, Info, Dices,
   Download, Maximize2, Trash2, ShieldCheck, Layers,
-  Clock, ArrowRight, X, Upload, Check, Cpu, RefreshCw, Copy, ChevronDown,
+  Clock, ArrowRight, X, Upload, Check, Cpu, RefreshCw, Copy, ChevronDown, ChevronUp,
   Sliders, MoreVertical
 } from 'lucide-react';
 import { auth } from '../../config/firebase';
@@ -65,6 +65,7 @@ export const UncensoredImage = () => {
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const [recentGallery, setRecentGallery] = useState([]);
   const [isGalleryLoading, setIsGalleryLoading] = useState(true);
+  const [recentExpanded, setRecentExpanded] = useState(false);
 
   useEffect(() => {
     let isMounted = true;
@@ -75,13 +76,15 @@ export const UncensoredImage = () => {
     }
 
     setIsGalleryLoading(true);
-    firestoreService.getUserGenerations(user.uid, 20)
+    firestoreService.getUserGenerations(user.uid, 200)
       .then((list) => {
         if (isMounted) {
           const r2Only = Array.isArray(list)
-            ? list.filter((item) => item?.url && (item.url.includes('cdn.sumanai.r2.sumanonline.com') || item.url.includes('/uncensored/')))
+            ? list
+                .filter((item) => item?.url && (item.url.includes('cdn.sumanai.r2.sumanonline.com') || item.url.includes('/uncensored/')))
+                .sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0))
             : [];
-          setRecentGallery(r2Only.slice(0, 12));
+          setRecentGallery(r2Only);
           setIsGalleryLoading(false);
         }
       })
@@ -152,24 +155,22 @@ export const UncensoredImage = () => {
     }
 
     try {
-      const img = new Image();
-      img.crossOrigin = 'anonymous';
-      img.src = generatedImageUrl;
-      await new Promise((resolve, reject) => {
-        if (img.complete) return resolve();
-        img.onload = () => resolve();
-        img.onerror = () => reject(new Error('Cross-origin load failed'));
-      });
-      const canvas = document.createElement('canvas');
-      canvas.width = img.naturalWidth || img.width;
-      canvas.height = img.naturalHeight || img.height;
-      const ctx = canvas.getContext('2d');
-      ctx.drawImage(img, 0, 0);
-      const dataUrl = canvas.toDataURL('image/png');
-      setSourceImage(dataUrl);
+      const baseUrl = (env.WORKER_URL || '').replace(/\/+$/, '');
+      const proxyRes = await fetch(`${baseUrl}/api/r2-asset?url=${encodeURIComponent(generatedImageUrl)}`);
+      if (proxyRes.ok) {
+        const blob = await proxyRes.blob();
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          setSourceImage(e.target.result);
+        };
+        reader.readAsDataURL(blob);
+        return;
+      }
     } catch {
-      setSourceImage(generatedImageUrl);
+      void 0;
     }
+
+    setSourceImage(generatedImageUrl);
   };
 
   const handleEnhancePrompt = async () => {
@@ -243,8 +244,18 @@ export const UncensoredImage = () => {
         const { Client, handle_file } = await import('@gradio/client');
         let imageBlob = null;
         if (mode === 'edit' && sourceImage) {
-          const res = await fetch(sourceImage);
-          imageBlob = await res.blob();
+          try {
+            const res = await fetch(sourceImage);
+            if (!res.ok) throw new Error('Direct fetch failed');
+            imageBlob = await res.blob();
+          } catch {
+            const baseUrl = (env.WORKER_URL || '').replace(/\/+$/, '');
+            const proxyRes = await fetch(`${baseUrl}/api/r2-asset?url=${encodeURIComponent(sourceImage)}`);
+            if (!proxyRes.ok) {
+              throw new Error('Failed to load source image for editing.');
+            }
+            imageBlob = await proxyRes.blob();
+          }
         } else {
           const blankPngB64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
           const res = await fetch(`data:image/png;base64,${blankPngB64}`);
@@ -407,7 +418,7 @@ export const UncensoredImage = () => {
           firestoreService.saveUserGeneration(user.uid, newGenItem).catch(() => {});
         }
 
-        setRecentGallery((prev) => [newGenItem, ...prev.filter((item) => item?.url !== finalImageUrl)].slice(0, 12));
+        setRecentGallery((prev) => [newGenItem, ...prev.filter((item) => item?.url !== finalImageUrl)]);
 
         try {
           const userFilesKey = user?.uid ? `sumanai_files_${user.uid}` : 'sumanai_uploaded_files';
@@ -1012,27 +1023,30 @@ export const UncensoredImage = () => {
                 <Clock size={15} className="recent-clock-icon" />
                 <span className="recent-title-text">Recent Generations</span>
               </div>
-              <button
-                type="button"
-                className="view-library-btn"
-                onClick={() => navigate('/files')}
-              >
-                <span>View Library</span>
-                <ArrowRight size={13} />
-              </button>
+              {recentGallery.length > 8 && (
+                <button
+                  type="button"
+                  className="view-library-btn"
+                  onClick={() => setRecentExpanded((prev) => !prev)}
+                  aria-expanded={recentExpanded}
+                >
+                  <span>{recentExpanded ? 'Collapse' : `Expand All (${recentGallery.length})`}</span>
+                  {recentExpanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                </button>
+              )}
             </div>
 
             {isGalleryLoading ? (
               <div className="recent-thumbnails-row">
-                {[1, 2, 3, 4, 5, 6].map((i) => (
+                {[1, 2, 3, 4, 5, 6, 7, 8].map((i) => (
                   <div key={i} className="recent-thumb-skeleton">
-                    <Skeleton width="74px" height="74px" borderRadius="8px" />
+                    <Skeleton width="100%" height="100%" borderRadius="8px" />
                   </div>
                 ))}
               </div>
             ) : recentGallery.length > 0 ? (
               <div className="recent-thumbnails-row">
-                {recentGallery.map((item, idx) => (
+                {(recentExpanded ? recentGallery : recentGallery.slice(0, 8)).map((item, idx) => (
                   <div
                     key={item.id || idx}
                     className="recent-thumb-item"

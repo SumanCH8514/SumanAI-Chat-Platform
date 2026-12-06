@@ -1144,36 +1144,24 @@
 }
 
 .recent-thumbnails-row {
-  display: flex;
-  align-items: center;
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
   gap: 10px;
-  overflow-x: auto;
-  padding-bottom: 2px;
-  scrollbar-width: thin;
-}
-
-.recent-thumbnails-row::-webkit-scrollbar {
-  height: 4px;
-}
-
-.recent-thumbnails-row::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
-  border-radius: 4px;
+  width: 100%;
 }
 
 .recent-thumb-item {
-  width: 74px;
-  height: 74px;
+  width: 100%;
+  aspect-ratio: 1 / 1;
   border-radius: 8px;
   overflow: hidden;
-  flex-shrink: 0;
   border: 1px solid #e2e8f0;
   cursor: pointer;
   transition: transform 0.15s ease, box-shadow 0.15s ease;
 }
 
 .recent-thumb-item:hover {
-  transform: scale(1.05);
+  transform: scale(1.04);
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
 }
 
@@ -1181,12 +1169,12 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
+  display: block;
 }
 
 .recent-thumb-skeleton {
-  width: 74px;
-  height: 74px;
-  flex-shrink: 0;
+  width: 100%;
+  aspect-ratio: 1 / 1;
   border-radius: 8px;
   overflow: hidden;
 }
@@ -2087,27 +2075,20 @@ html.dark .recent-thumb-item,
   }
 
   .recent-thumbnails-row {
-    display: flex !important;
-    align-items: center !important;
+    display: grid !important;
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
     gap: 8px !important;
-    overflow-x: auto !important;
-    overflow-y: hidden !important;
-    -webkit-overflow-scrolling: touch !important;
-    scrollbar-width: none !important;
+    overflow: visible !important;
     width: 100% !important;
     box-sizing: border-box !important;
   }
 
-  .recent-thumbnails-row::-webkit-scrollbar {
-    display: none !important;
-  }
-
   .recent-thumb-item {
-    width: 62px !important;
-    height: 62px !important;
-    min-width: 62px !important;
+    width: 100% !important;
+    height: auto !important;
+    min-width: 0 !important;
+    aspect-ratio: 1 / 1 !important;
     border-radius: 8px !important;
-    flex-shrink: 0 !important;
     overflow: hidden !important;
   }
 }

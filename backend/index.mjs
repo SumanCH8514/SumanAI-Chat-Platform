@@ -539,6 +539,54 @@ export default {
         });
       }
 
+      if (url.pathname === "/api/r2-asset") {
+        const targetUrl = url.searchParams.get("url") || "";
+        let key = url.searchParams.get("key") || "";
+
+        if (!key && targetUrl) {
+          if (targetUrl.includes("/generated-images/")) {
+            key = `generated-images/${targetUrl.split("/generated-images/")[1].split("?")[0]}`;
+          } else if (targetUrl.includes("/generated-videos/")) {
+            key = `generated-videos/${targetUrl.split("/generated-videos/")[1].split("?")[0]}`;
+          } else if (targetUrl.includes("/uncensored/")) {
+            key = `uncensored/${targetUrl.split("/uncensored/")[1].split("?")[0]}`;
+          } else if (targetUrl.includes("cdn.sumanai.r2.sumanonline.com/")) {
+            key = targetUrl.split("cdn.sumanai.r2.sumanonline.com/")[1].split("?")[0];
+          }
+        }
+
+        if (!key || key.includes("..") || (!key.startsWith("generated-images/") && !key.startsWith("generated-videos/") && !key.startsWith("uncensored/"))) {
+          return new Response(JSON.stringify({ error: "Invalid asset key" }), {
+            status: 400,
+            headers: { "Content-Type": "application/json", ...corsHeaders }
+          });
+        }
+
+        if (!env.R2_BUCKET) {
+          return new Response(JSON.stringify({ error: "R2 storage not configured" }), {
+            status: 500,
+            headers: { "Content-Type": "application/json", ...corsHeaders }
+          });
+        }
+
+        const obj = await env.R2_BUCKET.get(key);
+        if (!obj) {
+          return new Response(JSON.stringify({ error: "Asset not found" }), {
+            status: 404,
+            headers: { "Content-Type": "application/json", ...corsHeaders }
+          });
+        }
+
+        return new Response(obj.body, {
+          status: 200,
+          headers: {
+            "Content-Type": obj.httpMetadata?.contentType || "image/png",
+            "Cache-Control": "public, max-age=31536000",
+            ...corsHeaders
+          }
+        });
+      }
+
       return new Response(JSON.stringify({ error: "Endpoint not found" }), {
         status: 404,
         headers: { "Content-Type": "application/json", ...corsHeaders }
