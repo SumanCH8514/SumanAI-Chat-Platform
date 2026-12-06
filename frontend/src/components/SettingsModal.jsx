@@ -5,13 +5,14 @@ import {
   User, Sliders, Zap, HelpCircle, Check, Copy, ShieldCheck,
   CheckCircle2, ArrowRight, ArrowLeft, Wallet, CreditCard, RefreshCw,
   Phone, MapPin, Building2, AlertCircle, FileText,
-  Gift, Share2, Link2, Users, Volume2, VolumeX, ChevronDown, Play
+  Gift, Share2, Link2, Users, Volume2, VolumeX, ChevronDown, Play, Trash2, ExternalLink
 } from 'lucide-react';
 import { useTheme } from '../hooks/useTheme';
 import { COLOR_THEMES } from '../constants/themes';
 import { useAuthStore } from '../store/useAuthStore';
 import { useChatStore } from '../store/useChatStore';
 import { firestoreService } from '../services/firestoreService';
+import { shareService } from '../services/shareService';
 import { referralService } from '../services/referralService';
 import { ttsService } from '../services/ttsService';
 import { AI_VOICE_GROUPS, DEFAULT_VOICE_ID, getVoiceById, getVoiceCategory } from '../constants/voices';
@@ -32,12 +33,13 @@ import './SettingsModal.css';
 import './SettingsModal.responsive.css';
 
 const SettingsModal = ({ onClose, initialTab = 'general' }) => {
-  const [activeTab, setActiveTab] = useState(initialTab);
   const { theme, setTheme, colorTheme, setColorTheme } = useTheme();
   const { user, openAuthModal, updateUserProfileData, updateUserWallet } = useAuthStore();
   const { chats } = useChatStore();
 
   const isGuest = Boolean(user?.isAnonymous);
+  const isLoggedIn = Boolean(user && !isGuest);
+  const [activeTab, setActiveTab] = useState(initialTab === 'referral' && !isLoggedIn ? 'general' : initialTab);
   const isAdmin = adminService.checkIsAdmin(user);
   const isPro = adminService.checkHasProAccess(user);
   const userName = isGuest ? 'Guest User' : getUserDisplayName(user);
@@ -199,6 +201,10 @@ const SettingsModal = ({ onClose, initialTab = 'general' }) => {
   const [referralStats, setReferralStats] = useState({ count: 0, creditsEarned: 0, history: [] });
   const [loadingReferrals, setLoadingReferrals] = useState(false);
   const [inputReferralCode, setInputReferralCode] = useState(() => referralService.getPendingReferralCode());
+  const [sharedLinks, setSharedLinks] = useState([]);
+  const [loadingSharedLinks, setLoadingSharedLinks] = useState(false);
+  const [copiedShareId, setCopiedShareId] = useState(null);
+  const [revokingShareId, setRevokingShareId] = useState(null);
   const [redeemingRef, setRedeemingRef] = useState(false);
   const [refError, setRefError] = useState('');
   const [refSuccess, setRefSuccess] = useState('');
@@ -248,7 +254,14 @@ const SettingsModal = ({ onClose, initialTab = 'general' }) => {
     if (activeTab === 'referral' && user?.uid) {
       loadReferralData();
     }
-  }, [activeTab, user?.uid, loadReferralData]);
+    if (activeTab === 'data' && isLoggedIn && user?.uid) {
+      setLoadingSharedLinks(true);
+      shareService.listUserSharedChats(user.uid)
+        .then((list) => setSharedLinks(list))
+        .catch(() => setSharedLinks([]))
+        .finally(() => setLoadingSharedLinks(false));
+    }
+  }, [activeTab, user?.uid, isLoggedIn, loadReferralData]);
 
   const handleCurrencyChange = (curr) => {
     setActiveCurrency(curr);
@@ -506,7 +519,7 @@ const SettingsModal = ({ onClose, initialTab = 'general' }) => {
     { id: 'general', label: 'General', icon: <Settings size={16} /> },
     { id: 'profile', label: 'Profile', icon: <User size={16} /> },
     { id: 'wallet', label: 'Wallet & Credits', icon: <Wallet size={16} /> },
-    { id: 'referral', label: 'Refer & Earn', icon: <Gift size={16} />, badge: '+100 Cr' },
+    ...(isLoggedIn ? [{ id: 'referral', label: 'Refer & Earn', icon: <Gift size={16} />, badge: '+100 Cr' }] : []),
     { id: 'upgrade', label: isPro ? 'Pro Benefits' : 'Upgrade plan', icon: <Zap size={16} /> },
     { id: 'personalization', label: 'Personalization', icon: <Sliders size={16} /> },
     { id: 'data', label: 'Data controls', icon: <Database size={16} /> },
@@ -1231,7 +1244,7 @@ const SettingsModal = ({ onClose, initialTab = 'general' }) => {
               </>
             )}
 
-            {activeTab === 'referral' && (
+            {activeTab === 'referral' && isLoggedIn && (
               <>
                 <div className="settings-referral-header">
                   <div>
@@ -1761,6 +1774,101 @@ const SettingsModal = ({ onClose, initialTab = 'general' }) => {
                 </div>
 
                 <div className="settings-divider" />
+
+                {isLoggedIn && (
+                  <>
+                    <div className="settings-row" style={{ flexDirection: 'column', alignItems: 'stretch', gap: '12px' }}>
+                      <div className="settings-row-text">
+                        <span className="settings-row-label">Shared Links</span>
+                        <p className="settings-row-desc">
+                          Manage public conversation links you have shared. Revoking a link immediately disables public access.
+                        </p>
+                      </div>
+
+                      {loadingSharedLinks ? (
+                        <div style={{ fontSize: '13px', color: 'var(--text-muted)', padding: '8px 0' }}>
+                          Loading shared links...
+                        </div>
+                      ) : sharedLinks.length === 0 ? (
+                        <div style={{ fontSize: '13px', color: 'var(--text-muted)', padding: '8px 0' }}>
+                          No active shared links.
+                        </div>
+                      ) : (
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                          {sharedLinks.map((item) => (
+                            <div
+                              key={item.shareId}
+                              style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'space-between',
+                                gap: '10px',
+                                padding: '10px 12px',
+                                borderRadius: '10px',
+                                border: '1px solid var(--border-light)',
+                                background: 'var(--bg-hover)'
+                              }}
+                            >
+                              <div style={{ minWidth: 0, flex: 1 }}>
+                                <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                  {item.title || 'Shared Conversation'}
+                                </div>
+                                <div style={{ fontSize: '11.5px', color: 'var(--text-muted)' }}>
+                                  {item.messageCount ?? item.messages?.length ?? 0} messages
+                                </div>
+                              </div>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
+                                <button
+                                  type="button"
+                                  className="outline-btn"
+                                  style={{ padding: '5px 10px', fontSize: '12px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+                                  onClick={() => {
+                                    navigator.clipboard.writeText(item.shareUrl).then(() => {
+                                      setCopiedShareId(item.shareId);
+                                      setTimeout(() => setCopiedShareId(null), 1800);
+                                    }).catch(() => {});
+                                  }}
+                                >
+                                  {copiedShareId === item.shareId ? <Check size={13} /> : <Copy size={13} />}
+                                  <span>{copiedShareId === item.shareId ? 'Copied' : 'Copy'}</span>
+                                </button>
+                                <a
+                                  href={item.shareUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="outline-btn"
+                                  style={{ padding: '5px 8px', display: 'inline-flex', alignItems: 'center', textDecoration: 'none' }}
+                                  title="Open shared link"
+                                >
+                                  <ExternalLink size={13} />
+                                </a>
+                                <button
+                                  type="button"
+                                  className="danger-btn"
+                                  style={{ padding: '5px 10px', fontSize: '12px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+                                  disabled={revokingShareId === item.shareId}
+                                  onClick={async () => {
+                                    setRevokingShareId(item.shareId);
+                                    try {
+                                      await shareService.revokeShareLink(item.shareId);
+                                      setSharedLinks((prev) => prev.filter((x) => x.shareId !== item.shareId));
+                                    } finally {
+                                      setRevokingShareId(null);
+                                    }
+                                  }}
+                                >
+                                  <Trash2 size={13} />
+                                  <span>{revokingShareId === item.shareId ? '...' : 'Revoke'}</span>
+                                </button>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                    <div className="settings-divider" />
+                  </>
+                )}
 
                 <div className="settings-row">
                   <div className="settings-row-text">

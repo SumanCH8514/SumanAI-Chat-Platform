@@ -6,14 +6,15 @@ import {
   MessageSquare, Wrench, Plus, Zap, Sliders, User,
   Settings, HelpCircle, LogOut, ChevronRight, X, PlusCircle,
   MoreHorizontal, Share, Edit2, Pin, Trash2, ShieldCheck, Wallet, Gift,
-  Home, PlusSquare, Folder, Layers, MoreVertical, MessageSquareWarning,
+  Home, PlusSquare, Folder, Layers, MoreVertical,
   ChevronUp, LogIn
 } from 'lucide-react';
 import Skeleton from './Skeleton';
 import RenameModal from './RenameModal';
+import ShareChatModal from './ShareChatModal';
 import { useChatStore } from '../store/useChatStore';
 import { useAuthStore } from '../store/useAuthStore';
-import { getUserDisplayName, generateChatTranscript } from '../utils/formatters';
+import { getUserDisplayName } from '../utils/formatters';
 import { getFirebaseAuth } from '../services/firebase';
 import { GoogleAuthProvider, signInWithPopup } from 'firebase/auth';
 import { firestoreService } from '../services/firestoreService';
@@ -88,6 +89,7 @@ const Sidebar = ({ onSettingsClick, onLoginClick, isOpen, onClose }) => {
   const [menuPosition, setMenuPosition] = useState(null);
   const [activeMenuChat, setActiveMenuChat] = useState(null);
   const [renameTarget, setRenameTarget] = useState(null);
+  const [shareTargetChat, setShareTargetChat] = useState(null);
   const [toastMessage, setToastMessage] = useState(null);
   const location = useLocation();
   const navigate = useNavigate();
@@ -172,12 +174,7 @@ const Sidebar = ({ onSettingsClick, onLoginClick, isOpen, onClose }) => {
   };
 
   const handleShare = (chat) => {
-    const transcript = generateChatTranscript(chat.title, chat.messages);
-
-    navigator.clipboard.writeText(transcript)
-      .then(() => showToast("Transcript copied to clipboard"))
-      .catch(() => showToast("Failed to copy transcript"));
-
+    setShareTargetChat(chat);
     setOpenMenuId(null);
   };
 
@@ -233,13 +230,13 @@ const Sidebar = ({ onSettingsClick, onLoginClick, isOpen, onClose }) => {
       dividerBefore: false,
       action: () => { setShowUserMenu(false); onSettingsClick('wallet'); }
     },
-    {
+    ...(isLoggedIn ? [{
       icon: <Gift size={16} />,
       label: 'Refer & Earn',
       badge: '+100 Cr',
       dividerBefore: false,
       action: () => { setShowUserMenu(false); onSettingsClick('referral'); }
-    },
+    }] : []),
     {
       icon: <Sliders size={16} />,
       label: 'Personalization',
@@ -294,6 +291,8 @@ const Sidebar = ({ onSettingsClick, onLoginClick, isOpen, onClose }) => {
               navigate('/');
               if (window.innerWidth <= 640 && typeof onClose === 'function') onClose();
             }}
+            onContextMenu={(e) => e.preventDefault()}
+            onDragStart={(e) => e.preventDefault()}
             role="button"
             tabIndex={0}
             title="Return to Home"
@@ -309,6 +308,9 @@ const Sidebar = ({ onSettingsClick, onLoginClick, isOpen, onClose }) => {
               src="/SumanOnlineAI-Logo-Banner.png"
               alt="SumanOnline AI"
               className="brand-banner-logo"
+              draggable={false}
+              onContextMenu={(e) => e.preventDefault()}
+              onDragStart={(e) => e.preventDefault()}
             />
           </div>
           <button className="sidebar-close-btn" onClick={onClose} aria-label="Close sidebar">
@@ -337,7 +339,16 @@ const Sidebar = ({ onSettingsClick, onLoginClick, isOpen, onClose }) => {
           )}
         </div>
 
-        <nav className="nav-links" aria-label="Main Navigation">
+        <div className="sidebar-desktop-scroll">
+          <nav className="nav-links" aria-label="Main Navigation">
+          <Link
+            to="/"
+            className={`nav-item ${location.pathname === '/' ? 'active' : ''}`}
+            onClick={() => { if (window.innerWidth <= 640) onClose(); }}
+          >
+            <Home size={17} />
+            <span>Home</span>
+          </Link>
           <Link
             to="/explore"
             className={`nav-item ${location.pathname === '/explore' ? 'active' : ''}`}
@@ -451,6 +462,7 @@ const Sidebar = ({ onSettingsClick, onLoginClick, isOpen, onClose }) => {
               <span>{searchQuery ? 'No matching chats found' : 'No recent chats'}</span>
             </div>
           )}
+          </div>
         </div>
 
         <div className="sb-user-wrapper" ref={menuRef}>
@@ -503,26 +515,60 @@ const Sidebar = ({ onSettingsClick, onLoginClick, isOpen, onClose }) => {
               tabIndex={0}
               onKeyDown={(e) => { if (e.key === 'Enter') handleLoginTrigger(); }}
             >
-              <div className="sb-login-card-badge">PRO</div>
               <div className="sb-login-card-header">
                 <div className="sb-login-card-icon">
-                  <Zap size={15} />
+                  <Zap size={14} strokeWidth={2.2} />
                 </div>
-                <span className="sb-login-card-title">Login / Sign up</span>
+                <span className="sb-login-card-title">Create an Account</span>
               </div>
               <p className="sb-login-card-desc">
-                Sync history across devices, access advanced AI models & cloud tools.
+                Sync your chats across devices, unlock advanced AI models, and access cloud tools.
               </p>
               <div className="sb-login-card-btn">
-                <span>Get started free</span>
+                <span>Get Started Free</span>
                 <span className="sb-login-arrow">→</span>
               </div>
+              <svg className="sb-login-card-wave" viewBox="0 0 180 90" preserveAspectRatio="none" aria-hidden="true">
+                <path className="sb-login-wave-back" d="M25 90 C65 78, 105 26, 180 18 L180 90 Z" />
+                <path className="sb-login-wave-front" d="M70 90 C105 74, 135 42, 180 38 L180 90 Z" />
+              </svg>
             </div>
           )}
         </div>
       </div>
 
       <div className="sidebar-mobile-view">
+        <div className="mobile-sb-header">
+          <button
+            type="button"
+            className="mobile-sb-brand-btn"
+            onClick={() => {
+              navigate('/');
+              if (onClose) onClose();
+            }}
+            onContextMenu={(e) => e.preventDefault()}
+            onDragStart={(e) => e.preventDefault()}
+            aria-label="Return to Home"
+          >
+            <img
+              src="/SumanOnlineAI-Logo-Banner.png"
+              alt="SumanOnline AI"
+              className="mobile-sb-brand-logo"
+              draggable={false}
+              onContextMenu={(e) => e.preventDefault()}
+              onDragStart={(e) => e.preventDefault()}
+            />
+          </button>
+          <button
+            type="button"
+            className="mobile-sb-close-btn"
+            onClick={onClose}
+            aria-label="Close sidebar"
+          >
+            <X size={18} />
+          </button>
+        </div>
+
         <div className="mobile-sb-scroll-area">
           <div className="mobile-sb-nav">
             <button
@@ -617,33 +663,6 @@ const Sidebar = ({ onSettingsClick, onLoginClick, isOpen, onClose }) => {
               </div>
             )}
           </div>
-
-          <div className="mobile-sb-utility-links">
-            <button
-              type="button"
-              className="mobile-sb-utility-item"
-              onClick={() => { if (onSettingsClick) onSettingsClick('general'); if (onClose) onClose(); }}
-            >
-              <Settings size={18} className="mobile-sb-utility-icon" />
-              <span>Settings</span>
-            </button>
-            <button
-              type="button"
-              className="mobile-sb-utility-item"
-              onClick={() => { if (onSettingsClick) onSettingsClick('help'); if (onClose) onClose(); }}
-            >
-              <HelpCircle size={18} className="mobile-sb-utility-icon" />
-              <span>Help & Support</span>
-            </button>
-            <button
-              type="button"
-              className="mobile-sb-utility-item"
-              onClick={() => { if (onSettingsClick) onSettingsClick('help'); if (onClose) onClose(); }}
-            >
-              <MessageSquareWarning size={18} className="mobile-sb-utility-icon" />
-              <span>Feedback</span>
-            </button>
-          </div>
         </div>
 
         <div className="mobile-sb-user-wrapper" ref={mobileMenuWrapperRef}>
@@ -731,6 +750,12 @@ const Sidebar = ({ onSettingsClick, onLoginClick, isOpen, onClose }) => {
         currentTitle={renameTarget?.title}
         onClose={() => setRenameTarget(null)}
         onSave={handleSaveRename}
+      />
+
+      <ShareChatModal
+        isOpen={Boolean(shareTargetChat)}
+        chat={shareTargetChat}
+        onClose={() => setShareTargetChat(null)}
       />
 
       {toastMessage && typeof document !== 'undefined' && createPortal(

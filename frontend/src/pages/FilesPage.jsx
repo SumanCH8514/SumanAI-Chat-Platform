@@ -1,8 +1,6 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import {
   Folder,
-  FolderPlus,
-  Upload,
   Layers,
   Image as ImageIcon,
   Video,
@@ -31,128 +29,13 @@ import { deduplicateWorkspaceFiles, findRedundantCustomFiles, getFileTimestamp }
 import { downloadImage } from '../utils/downloadUtils';
 import './FilesPage.css';
 
-const FALLBACK_FILES = [
-  {
-    id: 'demo-vid-1',
-    name: 'Design_a_modern_graphic_poster_c.mp4',
-    type: 'video',
-    subtype: 'generated',
-    url: 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=600&q=80',
-    thumbUrl: 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=160&q=80',
-    duration: '00:24',
-    size: '2.4 MB',
-    chatTitle: 'Design a modern graphic poster with ...',
-    createdAt: Date.now() - 1000 * 60 * 15
-  },
-  {
-    id: 'demo-vid-2',
-    name: 'Create_a_high-quality_cinematic_.mp4',
-    type: 'video',
-    subtype: 'generated',
-    url: 'https://images.unsplash.com/photo-1509198397868-475647b2a1e5?w=600&q=80',
-    thumbUrl: 'https://images.unsplash.com/photo-1509198397868-475647b2a1e5?w=160&q=80',
-    duration: '00:18',
-    size: '2.4 MB',
-    chatTitle: 'Create a high-quality cinematic video ...',
-    createdAt: Date.now() - 1000 * 60 * 45
-  },
-  {
-    id: 'demo-img-1',
-    name: 'Photorealistic_vertical_night_po.jpg',
-    type: 'image',
-    subtype: 'generated',
-    url: 'https://images.unsplash.com/photo-1519501025264-65ba15a82390?w=600&q=80',
-    thumbUrl: 'https://images.unsplash.com/photo-1519501025264-65ba15a82390?w=160&q=80',
-    size: '420 KB',
-    chatTitle: 'Recommend 3 great family movies ...',
-    createdAt: Date.now() - 1000 * 60 * 120
-  },
-  {
-    id: 'demo-img-2',
-    name: 'Photorealistic_vertical_night_po.jpg',
-    type: 'image',
-    subtype: 'generated',
-    url: 'https://images.unsplash.com/photo-1508739773434-c26b3d09e071?w=600&q=80',
-    thumbUrl: 'https://images.unsplash.com/photo-1508739773434-c26b3d09e071?w=160&q=80',
-    size: '420 KB',
-    chatTitle: 'Recommend 3 great family movies ...',
-    createdAt: Date.now() - 1000 * 60 * 121
-  },
-  {
-    id: 'demo-img-3',
-    name: 'Photorealistic_vertical_night_po.jpg',
-    type: 'image',
-    subtype: 'generated',
-    url: 'https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=600&q=80',
-    thumbUrl: 'https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=160&q=80',
-    size: '420 KB',
-    chatTitle: 'Recommend 3 great family movies ...',
-    createdAt: Date.now() - 1000 * 60 * 122
-  },
-  {
-    id: 'demo-img-4',
-    name: 'For_people_who_want_a_magazine_f.jpg',
-    type: 'image',
-    subtype: 'generated',
-    url: 'https://images.unsplash.com/photo-1558981403-c5f9899a28bc?w=600&q=80',
-    thumbUrl: 'https://images.unsplash.com/photo-1558981403-c5f9899a28bc?w=160&q=80',
-    size: '420 KB',
-    chatTitle: 'image generation chat',
-    createdAt: Date.now() - 1000 * 60 * 170
-  },
-  {
-    id: 'demo-img-5',
-    name: 'Generate_an_image_of_Doremon_Nob.jpg',
-    type: 'image',
-    subtype: 'generated',
-    url: 'https://images.unsplash.com/photo-1534447677768-be436bb09401?w=600&q=80',
-    thumbUrl: 'https://images.unsplash.com/photo-1534447677768-be436bb09401?w=160&q=80',
-    size: '420 KB',
-    chatTitle: 'image generation chat',
-    createdAt: Date.now() - 1000 * 60 * 174
-  },
-  {
-    id: 'demo-code-1',
-    name: 'Artifact_python_data_pipeline.py',
-    type: 'code',
-    language: 'python',
-    content: 'import pandas as pd\nimport numpy as np\n\ndef process_data(df):\n    return df.dropna()',
-    size: '18 KB',
-    chatTitle: 'Generate a python code...',
-    createdAt: Date.now() - 1000 * 60 * 210
-  },
-  {
-    id: 'demo-img-6',
-    name: 'Futuristic_cyberpunk_supercar_4k.jpg',
-    type: 'image',
-    subtype: 'generated',
-    url: 'https://images.unsplash.com/photo-1542282088-72c9c27ed0cd?w=600&q=80',
-    thumbUrl: 'https://images.unsplash.com/photo-1542282088-72c9c27ed0cd?w=160&q=80',
-    size: '420 KB',
-    chatTitle: 'which year it is',
-    createdAt: Date.now() - 1000 * 60 * 240
-  },
-  {
-    id: 'demo-vid-3',
-    name: 'Cinematic_drone_flight_over_hills.mp4',
-    type: 'video',
-    subtype: 'generated',
-    url: 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=600&q=80',
-    thumbUrl: 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=160&q=80',
-    duration: '00:20',
-    size: '2.4 MB',
-    chatTitle: 'Create a high-quality, cin...',
-    createdAt: Date.now() - 1000 * 60 * 280
-  }
-];
-
 export const FilesPage = () => {
   const chats = useChatStore((state) => state.chats);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedType, setSelectedType] = useState('All');
   const [sortBy, setSortBy] = useState('newest');
   const [sortDropdownOpen, setSortDropdownOpen] = useState(false);
-  const [viewMode, setViewMode] = useState('list');
+  const [viewMode, setViewMode] = useState(() => (typeof window !== 'undefined' && window.innerWidth <= 768 ? 'grid' : 'list'));
   const [copiedId, setCopiedId] = useState(null);
   const [previewItem, setPreviewItem] = useState(null);
   const [selectedRowIds, setSelectedRowIds] = useState([]);
@@ -340,11 +223,7 @@ export const FilesPage = () => {
   }, [chatFiles]);
 
   const allFiles = useMemo(() => {
-    const raw = deduplicateWorkspaceFiles(chatFiles, customFiles, deletedFileIds);
-    if (raw.length > 0) {
-      return raw;
-    }
-    return FALLBACK_FILES;
+    return deduplicateWorkspaceFiles(chatFiles, customFiles, deletedFileIds);
   }, [customFiles, chatFiles, deletedFileIds]);
 
   const stats = useMemo(() => {
@@ -362,13 +241,21 @@ export const FilesPage = () => {
       }
     });
 
-    const isFallbackMode = allFiles === FALLBACK_FILES || total <= 7;
+    const formattedSize =
+      total === 0 || sizeMb <= 0
+        ? '0 MB'
+        : sizeMb >= 1024
+          ? `${(sizeMb / 1024).toFixed(1)} GB`
+          : sizeMb >= 1
+            ? `${Math.round(sizeMb)} MB`
+            : `${Math.max(1, Math.round(sizeMb * 1024))} KB`;
+
     return {
-      total: isFallbackMode ? 248 : total,
-      images: isFallbackMode ? 142 : images,
-      videos: isFallbackMode ? 36 : videos,
-      code: isFallbackMode ? 28 : code,
-      size: isFallbackMode ? '3.2 GB' : (sizeMb > 1024 ? `${(sizeMb / 1024).toFixed(1)} GB` : `${Math.max(1, Math.round(sizeMb))} MB`)
+      total,
+      images,
+      videos,
+      code,
+      size: formattedSize
     };
   }, [allFiles]);
 
@@ -402,8 +289,7 @@ export const FilesPage = () => {
   }, [allFiles, selectedType, searchQuery, sortBy]);
 
   const totalItems = filteredFiles.length;
-  const isFallbackMode = allFiles === FALLBACK_FILES;
-  const effectiveTotal = isFallbackMode ? stats.total : totalItems;
+  const effectiveTotal = totalItems;
   const totalPages = Math.max(1, Math.ceil(effectiveTotal / PAGE_SIZE));
   const startIndex = (currentPage - 1) * PAGE_SIZE;
 
@@ -522,42 +408,6 @@ export const FilesPage = () => {
         void 0;
       }
     }
-  };
-
-  const handleFileUpload = (e) => {
-    const files = Array.from(e.target.files || []);
-    if (files.length === 0) return;
-
-    files.forEach((f) => {
-      const reader = new FileReader();
-      const isImg = f.type.startsWith('image/');
-      reader.onload = () => {
-        const newFile = {
-          id: `upload-${Date.now()}-${Math.random()}`,
-          name: f.name,
-          type: isImg ? 'image' : 'code',
-          url: isImg ? reader.result : null,
-          content: !isImg ? reader.result : null,
-          size: `${Math.round(f.size / 1024)} KB`,
-          chatTitle: 'Direct Upload',
-          createdAt: Date.now()
-        };
-        setCustomFiles((prev) => {
-          const updated = [newFile, ...prev];
-          try {
-            localStorage.setItem('sumanai_uploaded_files', JSON.stringify(updated));
-          } catch {
-            void 0;
-          }
-          return updated;
-        });
-      };
-      if (isImg) {
-        reader.readAsDataURL(f);
-      } else {
-        reader.readAsText(f);
-      }
-    });
   };
 
   const handleToggleSelectAll = () => {
@@ -690,27 +540,6 @@ export const FilesPage = () => {
               Catalog of generated code artifacts, downloaded assets, and multimodal images across your workspace.
             </p>
           </div>
-        </div>
-
-        <div className="files-header-actions">
-          <button
-            type="button"
-            className="files-btn-new-folder"
-            onClick={() => alert('New Folder feature will organize workspace files.')}
-          >
-            <FolderPlus size={15} />
-            <span>New Folder</span>
-          </button>
-          <label className="files-btn-upload">
-            <Upload size={15} />
-            <span>Upload File</span>
-            <input
-              type="file"
-              multiple
-              className="files-hidden-input"
-              onChange={handleFileUpload}
-            />
-          </label>
         </div>
       </div>
 
@@ -899,13 +728,28 @@ export const FilesPage = () => {
       <main className="files-content-card">
         {filteredFiles.length === 0 ? (
           <div className="files-empty-state">
-            <Layers size={36} className="empty-icon" />
+            <div className="files-empty-icon-wrap">
+              <Layers size={28} className="empty-icon" />
+            </div>
             <h4 className="empty-title">No files found</h4>
             <p className="empty-desc">
               {searchQuery
-                ? 'No files match your search query.'
+                ? 'No files match your search query. Try another keyword or clear your filters.'
                 : 'Artifacts generated in conversations or uploaded images will appear here.'}
             </p>
+            {searchQuery && (
+              <button
+                type="button"
+                className="files-empty-clear-btn"
+                onClick={() => {
+                  setSearchQuery('');
+                  setSelectedType('All');
+                  setCurrentPage(1);
+                }}
+              >
+                Clear filters
+              </button>
+            )}
           </div>
         ) : viewMode === 'list' ? (
           <div className="files-table-wrapper">
@@ -1093,48 +937,50 @@ export const FilesPage = () => {
           </div>
         )}
 
-        <footer className="files-pagination-bar">
-          <span className="pagination-info">
-            Showing <span className="pagination-highlight">{paginatedFiles.length > 0 ? startIndex + 1 : 0}–{startIndex + paginatedFiles.length}</span> of <span className="pagination-highlight">{effectiveTotal}</span> files
-          </span>
-          <div className="pagination-controls">
-            <button
-              type="button"
-              className="page-nav-btn"
-              disabled={currentPage === 1}
-              onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-              title="Previous page"
-              aria-label="Previous page"
-            >
-              <ChevronLeft size={16} strokeWidth={2.2} />
-            </button>
-            {visiblePages.map((item, idx) =>
-              item === '...' ? (
-                <span key={`ellipsis-${idx}`} className="page-ellipsis">...</span>
-              ) : (
-                <button
-                  key={`page-${item}`}
-                  type="button"
-                  className={`page-num-btn ${currentPage === item ? 'active' : ''}`}
-                  onClick={() => setCurrentPage(item)}
-                  aria-label={`Page ${item}`}
-                >
-                  {item}
-                </button>
-              )
-            )}
-            <button
-              type="button"
-              className="page-nav-btn"
-              disabled={currentPage >= totalPages}
-              onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-              title="Next page"
-              aria-label="Next page"
-            >
-              <ChevronRight size={16} strokeWidth={2.2} />
-            </button>
-          </div>
-        </footer>
+        {filteredFiles.length > 0 && (
+          <footer className="files-pagination-bar">
+            <span className="pagination-info">
+              Showing <span className="pagination-highlight">{paginatedFiles.length > 0 ? startIndex + 1 : 0}–{startIndex + paginatedFiles.length}</span> of <span className="pagination-highlight">{effectiveTotal}</span> files
+            </span>
+            <div className="pagination-controls">
+              <button
+                type="button"
+                className="page-nav-btn"
+                disabled={currentPage === 1}
+                onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                title="Previous page"
+                aria-label="Previous page"
+              >
+                <ChevronLeft size={16} strokeWidth={2.2} />
+              </button>
+              {visiblePages.map((item, idx) =>
+                item === '...' ? (
+                  <span key={`ellipsis-${idx}`} className="page-ellipsis">...</span>
+                ) : (
+                  <button
+                    key={`page-${item}`}
+                    type="button"
+                    className={`page-num-btn ${currentPage === item ? 'active' : ''}`}
+                    onClick={() => setCurrentPage(item)}
+                    aria-label={`Page ${item}`}
+                  >
+                    {item}
+                  </button>
+                )
+              )}
+              <button
+                type="button"
+                className="page-nav-btn"
+                disabled={currentPage >= totalPages}
+                onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                title="Next page"
+                aria-label="Next page"
+              >
+                <ChevronRight size={16} strokeWidth={2.2} />
+              </button>
+            </div>
+          </footer>
+        )}
       </main>
     </div>
   );

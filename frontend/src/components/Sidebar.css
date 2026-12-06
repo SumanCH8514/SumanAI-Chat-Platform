@@ -3,7 +3,7 @@
   flex-shrink: 0;
   margin-top: auto;
   border-top: 1px solid var(--border-light);
-  padding: 10px 12px 14px;
+  padding: 10px 0 4px;
 }
 
 .sb-profile-bar {
@@ -31,7 +31,14 @@
   border-radius: var(--radius-full);
   flex-shrink: 0;
   object-fit: cover;
+  background: #ffffff;
   border: 1.5px solid var(--border-light);
+}
+
+html.dark .sb-profile-avatar,
+.dark .sb-profile-avatar,
+[data-theme="dark"] .sb-profile-avatar {
+  background: #000000;
 }
 
 .sb-avatar-fallback {
@@ -103,8 +110,15 @@
   border-radius: var(--radius-full);
   flex-shrink: 0;
   object-fit: cover;
+  background: #ffffff;
   border: 2px solid var(--brand-primary);
   padding: 1.5px;
+}
+
+html.dark .sb-menu-avatar,
+.dark .sb-menu-avatar,
+[data-theme="dark"] .sb-menu-avatar {
+  background: #000000;
 }
 
 .sb-menu-user-info {
@@ -406,37 +420,27 @@
 
 .sb-login-card {
   position: relative;
-  padding: 14px 14px 12px;
-  background: var(--bg-card);
-  border: 1px solid var(--border-light);
-  border-radius: var(--radius-lg);
+  width: 100%;
+  box-sizing: border-box;
+  padding: 11px 12px;
+  background: linear-gradient(180deg, #ffffff 0%, #f8fbff 100%);
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
   cursor: pointer;
   transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
-  box-shadow: var(--shadow-sm);
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05);
   overflow: hidden;
 }
 
 .sb-login-card:hover {
-  border-color: var(--brand-border);
-  box-shadow: var(--shadow-float);
-  transform: translateY(-2px);
-}
-
-.sb-login-card-badge {
-  position: absolute;
-  top: 12px;
-  right: 12px;
-  font-size: 9.5px;
-  font-weight: 800;
-  letter-spacing: 0.8px;
-  color: var(--brand-primary);
-  background: var(--brand-subtle);
-  border: 1px solid var(--brand-border);
-  padding: 2px 7px;
-  border-radius: var(--radius-full);
+  border-color: #bfdbfe;
+  box-shadow: 0 8px 22px rgba(0, 82, 255, 0.1);
+  transform: translateY(-1px);
 }
 
 .sb-login-card-header {
+  position: relative;
+  z-index: 1;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -444,38 +448,53 @@
 }
 
 .sb-login-card-icon {
-  width: 28px;
-  height: 28px;
-  border-radius: var(--radius-sm);
-  background: var(--brand-primary);
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  background: linear-gradient(135deg, #1d6ef5 0%, #0052ff 100%);
   display: flex;
   align-items: center;
   justify-content: center;
-  color: white;
+  color: #ffffff;
   flex-shrink: 0;
-  box-shadow: 0 2px 10px rgba(168, 85, 247, 0.3);
+  box-shadow: 0 2px 8px rgba(0, 82, 255, 0.25);
 }
 
 .sb-login-card-title {
-  font-size: 13.5px;
+  font-size: 13px;
   font-weight: 700;
-  color: var(--text-primary);
+  color: #0f172a;
+  letter-spacing: -0.01em;
 }
 
 .sb-login-card-desc {
-  font-size: 11.5px;
-  color: var(--text-muted);
-  line-height: 1.45;
-  margin-bottom: 10px;
+  position: relative;
+  z-index: 1;
+  font-size: 11px;
+  color: #475569;
+  line-height: 1.38;
+  margin: 0 0 9px;
 }
 
 .sb-login-card-btn {
+  position: relative;
+  z-index: 1;
   display: inline-flex;
   align-items: center;
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--brand-primary);
-  gap: 4px;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  background: linear-gradient(135deg, #0066ff 0%, #0052ff 100%);
+  color: #ffffff;
+  font-size: 11.5px;
+  font-weight: 600;
+  box-shadow: 0 3px 10px rgba(0, 82, 255, 0.26);
+  transition: filter 0.15s ease, box-shadow 0.15s ease;
+}
+
+.sb-login-card:hover .sb-login-card-btn {
+  filter: brightness(1.06);
+  box-shadow: 0 5px 14px rgba(0, 82, 255, 0.34);
 }
 
 .sb-login-arrow {
@@ -484,6 +503,63 @@
 
 .sb-login-card:hover .sb-login-arrow {
   transform: translateX(3px);
+}
+
+.sb-login-card-wave {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 130px;
+  height: 64px;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.sb-login-wave-back {
+  fill: rgba(147, 197, 253, 0.26);
+}
+
+.sb-login-wave-front {
+  fill: rgba(96, 165, 250, 0.22);
+}
+
+html.dark .sb-login-card,
+.dark .sb-login-card,
+[data-theme="dark"] .sb-login-card {
+  background: linear-gradient(145deg, #090e1c 0%, #0b1326 60%, #0c1938 100%);
+  border-color: rgba(59, 130, 246, 0.22);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+
+html.dark .sb-login-card:hover,
+.dark .sb-login-card:hover,
+[data-theme="dark"] .sb-login-card:hover {
+  border-color: rgba(59, 130, 246, 0.45);
+  box-shadow: 0 10px 28px rgba(0, 82, 255, 0.22);
+}
+
+html.dark .sb-login-card-title,
+.dark .sb-login-card-title,
+[data-theme="dark"] .sb-login-card-title {
+  color: #f8fafc;
+}
+
+html.dark .sb-login-card-desc,
+.dark .sb-login-card-desc,
+[data-theme="dark"] .sb-login-card-desc {
+  color: #94a3b8;
+}
+
+html.dark .sb-login-wave-back,
+.dark .sb-login-wave-back,
+[data-theme="dark"] .sb-login-wave-back {
+  fill: rgba(0, 82, 255, 0.24);
+}
+
+html.dark .sb-login-wave-front,
+.dark .sb-login-wave-front,
+[data-theme="dark"] .sb-login-wave-front {
+  fill: rgba(37, 99, 235, 0.34);
 }
 
 .sb-toast-pill {
@@ -558,6 +634,52 @@
   overflow: hidden;
 }
 
+.sidebar-desktop-view .brand,
+.sidebar-desktop-view .search-bar {
+  flex-shrink: 0;
+}
+
+.sidebar-desktop-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  display: flex;
+  flex-direction: column;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-light) transparent;
+}
+
+.sidebar-desktop-scroll::-webkit-scrollbar {
+  width: 4px;
+}
+
+.sidebar-desktop-scroll::-webkit-scrollbar-thumb {
+  background: var(--border-light);
+  border-radius: 4px;
+}
+
+.sidebar-desktop-scroll .nav-links {
+  flex-shrink: 0;
+  margin-bottom: 16px;
+}
+
+.sidebar-desktop-scroll .recent-chats-header {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background-color: var(--bg-sidebar);
+  padding: 8px 8px;
+  margin-bottom: 4px;
+  flex-shrink: 0;
+}
+
+.sidebar-desktop-scroll .recent-chats {
+  flex: 1 0 auto;
+  min-height: auto;
+  overflow: visible;
+}
+
 .brand-logo-container {
   display: flex;
   align-items: center;
@@ -572,13 +694,11 @@
   object-position: left center;
   display: block;
   user-select: none;
+  -webkit-user-select: none;
+  -webkit-user-drag: none;
+  -webkit-touch-callout: none;
+  pointer-events: none;
   filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.08));
-  transition: transform 0.15s ease, opacity 0.15s ease;
-}
-
-.brand-logo-container:hover .brand-banner-logo {
-  transform: scale(1.02);
-  opacity: 0.95;
 }
 
 html.dark .brand-banner-logo,
@@ -683,9 +803,67 @@ html.dark .brand-banner-logo,
     flex-direction: column;
     height: 100%;
     width: 100%;
-    padding: 22px 18px max(20px, env(safe-area-inset-bottom)) 18px;
+    padding: 14px 16px max(20px, env(safe-area-inset-bottom)) 16px;
     box-sizing: border-box;
     overflow: hidden;
+  }
+
+  .mobile-sb-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-shrink: 0;
+    padding-bottom: 12px;
+    margin-bottom: 10px;
+    border-bottom: 1px solid var(--border-light, rgba(0, 0, 0, 0.08));
+  }
+
+  .mobile-sb-brand-btn {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    flex: 1;
+    cursor: pointer;
+    background: transparent;
+    border: none;
+    padding: 0;
+    text-align: left;
+  }
+
+  .mobile-sb-brand-logo {
+    height: 40px;
+    width: auto;
+    max-width: 196px;
+    object-fit: contain;
+    object-position: left center;
+    display: block;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-user-drag: none;
+    -webkit-touch-callout: none;
+    pointer-events: none;
+    filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.08));
+  }
+
+  .mobile-sb-close-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    border: 1px solid var(--border-light, rgba(0, 0, 0, 0.08));
+    background: transparent;
+    color: #4b5563;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: background 0.15s ease, color 0.15s ease;
+  }
+
+  .mobile-sb-close-btn:hover {
+    background: var(--bg-hover, rgba(0, 0, 0, 0.05));
+    color: #111827;
   }
 
   .mobile-sb-user-wrapper {
@@ -952,11 +1130,15 @@ html.dark .brand-banner-logo,
   }
 
   .mobile-sb-section-header {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: var(--bg-sidebar, #ffffff);
     display: flex;
     align-items: center;
     justify-content: space-between;
-    margin-bottom: 8px;
-    padding: 0 4px;
+    margin-bottom: 6px;
+    padding: 6px 4px 8px;
   }
 
   .mobile-sb-section-title {
@@ -981,33 +1163,9 @@ html.dark .brand-banner-logo,
     display: flex;
     flex-direction: column;
     gap: 2px;
-    margin-bottom: 16px;
-    max-height: 258px;
-    overflow-y: auto;
-    overflow-x: hidden;
-    overscroll-behavior: contain;
-    -webkit-overflow-scrolling: touch;
-    scrollbar-width: thin;
-    scrollbar-color: rgba(var(--brand-rgb), 0.25) transparent;
+    margin-bottom: 12px;
+    overflow: visible;
     padding-right: 2px;
-  }
-
-  .mobile-sb-recent-list::-webkit-scrollbar {
-    width: 3px;
-  }
-
-  .mobile-sb-recent-list::-webkit-scrollbar-track {
-    background: transparent;
-  }
-
-  .mobile-sb-recent-list::-webkit-scrollbar-thumb {
-    background: rgba(0, 0, 0, 0.15);
-    border-radius: 4px;
-  }
-
-  [data-theme="dark"] .mobile-sb-recent-list::-webkit-scrollbar-thumb,
-  .dark .mobile-sb-recent-list::-webkit-scrollbar-thumb {
-    background: rgba(255, 255, 255, 0.15);
   }
 
   .mobile-sb-chat-item {
@@ -1127,6 +1285,28 @@ html.dark .brand-banner-logo,
   .mobile-sb-utility-icon {
     color: #4b5563;
     flex-shrink: 0;
+  }
+
+  [data-theme="dark"] .mobile-sb-header,
+  .dark .mobile-sb-header {
+    border-bottom-color: var(--border-subtle, rgba(255, 255, 255, 0.08));
+  }
+
+  [data-theme="dark"] .mobile-sb-brand-logo,
+  .dark .mobile-sb-brand-logo {
+    filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.45));
+  }
+
+  [data-theme="dark"] .mobile-sb-close-btn,
+  .dark .mobile-sb-close-btn {
+    border-color: rgba(255, 255, 255, 0.1);
+    color: #9ca3af;
+  }
+
+  [data-theme="dark"] .mobile-sb-close-btn:hover,
+  .dark .mobile-sb-close-btn:hover {
+    background: rgba(255, 255, 255, 0.08);
+    color: #f9fafb;
   }
 
   [data-theme="dark"] .mobile-sb-user-wrapper,

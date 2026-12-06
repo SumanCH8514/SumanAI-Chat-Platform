@@ -3,9 +3,19 @@ import { useAuthStore } from '../store/useAuthStore';
 import { getUserDisplayName } from '../utils/formatters';
 
 const EmptyState = ({ userName }) => {
-  const user = useAuthStore(state => state.user);
-  const rawName = userName || (user ? getUserDisplayName(user) : 'Suman');
-  const firstName = rawName && rawName !== 'User' ? rawName.split(' ')[0] : 'Suman';
+  const user = useAuthStore((state) => state.user);
+  const isLoggedIn = Boolean(user && !user.isAnonymous);
+
+  const firstName = React.useMemo(() => {
+    if (!isLoggedIn) {
+      return 'User';
+    }
+    const candidate = (userName && userName !== 'User' ? userName : getUserDisplayName(user))?.trim();
+    if (!candidate) {
+      return 'User';
+    }
+    return candidate.split(/\s+/)[0] || 'User';
+  }, [isLoggedIn, userName, user]);
 
   return (
     <div className="empty-state">

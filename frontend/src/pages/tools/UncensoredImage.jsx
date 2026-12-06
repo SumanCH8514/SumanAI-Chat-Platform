@@ -75,10 +75,13 @@ export const UncensoredImage = () => {
     }
 
     setIsGalleryLoading(true);
-    firestoreService.getUserGenerations(user.uid, 12)
+    firestoreService.getUserGenerations(user.uid, 20)
       .then((list) => {
         if (isMounted) {
-          setRecentGallery(Array.isArray(list) ? list : []);
+          const r2Only = Array.isArray(list)
+            ? list.filter((item) => item?.url && (item.url.includes('cdn.sumanai.r2.sumanonline.com') || item.url.includes('/uncensored/')))
+            : [];
+          setRecentGallery(r2Only.slice(0, 12));
           setIsGalleryLoading(false);
         }
       })
@@ -267,7 +270,7 @@ export const UncensoredImage = () => {
 
         if (result?.data?.[0]) {
           const item = result.data[0];
-          finalImageUrl = item.url || (item.path ? `https://devsuman-sumanonline-qwen-image-2-1-uncensored.hf.space/gradio_api/file=${item.path}` : null);
+          const studioUrl = item.url || (item.path ? `https://devsuman-sumanonline-qwen-image-2-1-uncensored.hf.space/gradio_api/file=${item.path}` : null);
           if (result.data[1]) {
             try {
               const meta = typeof result.data[1] === 'string' ? JSON.parse(result.data[1]) : result.data[1];
@@ -275,6 +278,65 @@ export const UncensoredImage = () => {
             } catch {
               void 0;
             }
+          }
+
+          if (studioUrl) {
+            setStatusText('Saving to R2 cloud storage...');
+            const token = auth.currentUser ? await auth.currentUser.getIdToken() : '';
+            const baseUrl = (env.WORKER_URL || '').replace(/\/+$/, '');
+            let savedR2Url = null;
+
+            try {
+              const saveRes = await fetch(`${baseUrl}/api/save-uncensored-image`, {
+                method: 'POST',
+                headers: {
+                  'Content-Type': 'application/json',
+                  ...(token ? { Authorization: `Bearer ${token}` } : {})
+                },
+                body: JSON.stringify({ imageUrl: studioUrl })
+              });
+              if (saveRes.ok) {
+                const saveData = await saveRes.json();
+                if (saveData?.imageUrl) {
+                  savedR2Url = saveData.imageUrl;
+                }
+              }
+            } catch {
+              void 0;
+            }
+
+            if (!savedR2Url) {
+              try {
+                const imgRes = await fetch(studioUrl);
+                if (imgRes.ok) {
+                  const blob = await imgRes.blob();
+                  const dataUrl = await new Promise((resolve, reject) => {
+                    const reader = new FileReader();
+                    reader.onload = () => resolve(reader.result);
+                    reader.onerror = () => reject(new Error('Failed to read blob'));
+                    reader.readAsDataURL(blob);
+                  });
+                  const retryRes = await fetch(`${baseUrl}/api/save-uncensored-image`, {
+                    method: 'POST',
+                    headers: {
+                      'Content-Type': 'application/json',
+                      ...(token ? { Authorization: `Bearer ${token}` } : {})
+                    },
+                    body: JSON.stringify({ imageDataUrl: dataUrl })
+                  });
+                  if (retryRes.ok) {
+                    const retryData = await retryRes.json();
+                    if (retryData?.imageUrl) {
+                      savedR2Url = retryData.imageUrl;
+                    }
+                  }
+                }
+              } catch {
+                void 0;
+              }
+            }
+
+            finalImageUrl = savedR2Url || studioUrl;
           }
         }
       } catch (clientErr) {

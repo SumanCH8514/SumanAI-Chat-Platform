@@ -79,9 +79,9 @@ const AuthModal = ({ onClose }) => {
 
         <div className="auth-header">
           <div className="auth-brand-badge">
-            <img src="/sumanAI-logo1.png" alt="SumanAI" className="auth-logo" />
+            <img src="/SumanOnlineAI-Logo-Banner.png" alt="SumanOnline AI" className="auth-logo" />
           </div>
-          <h2 className="auth-title">Welcome to SumanAI</h2>
+          <h2 className="auth-title">Welcome to SumanOnline AI</h2>
           <p className="auth-subtitle">
             Sign in with your Google account to access your AI workspace, chat history, and tools.
           </p>

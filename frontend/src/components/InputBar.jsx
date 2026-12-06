@@ -164,6 +164,7 @@ const InputBar = ({ isCentered = false }) => {
   const navigate = useNavigate();
   const { selectedModel, setSelectedModel, governance, defaultModelForTier, resetToDefaultModel } = useModel();
   const { user, openAuthModal } = useAuthStore();
+  const isLoggedIn = Boolean(user && !user.isAnonymous);
   const fileRef = useRef(null);
   const cameraRef = useRef(null);
   const inputRef = useRef(null);
@@ -501,9 +502,9 @@ const InputBar = ({ isCentered = false }) => {
     const isRegenerate = Boolean(overrideOptions?.isRegenerate);
     let promptValue = typeof cmdOrEvent === 'string' ? cmdOrEvent.trim() : text.trim();
 
-    if (codeMode && !overrideOptions?.isVideoGen && !overrideOptions?.isImageGen) {
+    if ((codeMode || overrideOptions?.codeModeOverride) && !overrideOptions?.isVideoGen && !overrideOptions?.isImageGen) {
       promptValue = `[Task: Write Code]\n${promptValue}`;
-    } else if (summarizeMode && !overrideOptions?.isVideoGen && !overrideOptions?.isImageGen) {
+    } else if ((summarizeMode || overrideOptions?.summarizeModeOverride) && !overrideOptions?.isVideoGen && !overrideOptions?.isImageGen) {
       promptValue = `[Task: Summarize Text]\n${promptValue}`;
     }
 
@@ -764,6 +765,93 @@ const InputBar = ({ isCentered = false }) => {
       inputRef.current.style.height = 'auto';
       const maxHeight = isExpanded ? 360 : 180;
       inputRef.current.style.height = `${Math.min(inputRef.current.scrollHeight, maxHeight)}px`;
+    }
+  };
+
+  const handleExampleCardClick = (exampleType) => {
+    if (!isLoggedIn) {
+      openAuthModal();
+      setVisionToast('Please log in to use this feature.');
+      setTimeout(() => setVisionToast(null), 4000);
+      return;
+    }
+
+    if (exampleType === 'video') {
+      const quota = usageService.checkVideoGenAllowed(user, governance);
+      if (!quota.allowed) {
+        if (quota.reason === 'login_required') {
+          openAuthModal();
+        }
+        setVisionToast(quota.message);
+        setTimeout(() => setVisionToast(null), 4500);
+        return;
+      }
+      setHasImageGenActive(false);
+      setHasVideoGenActive(true);
+      setCodeMode(false);
+      setSummarizeMode(false);
+      if (DEFAULT_VIDEO_GEN_MODEL) {
+        setSelectedModel(DEFAULT_VIDEO_GEN_MODEL);
+      }
+      handleSend('A cinematic nature video with background music', {
+        isVideoGen: true,
+        modelId: DEFAULT_VIDEO_GEN_MODEL?.id,
+        modelDisplayName: DEFAULT_VIDEO_GEN_MODEL?.name
+      });
+      return;
+    }
+
+    if (exampleType === 'image') {
+      const quota = usageService.checkImageGenAllowed(user, governance);
+      if (!quota.allowed) {
+        if (quota.reason === 'login_required') {
+          openAuthModal();
+        }
+        setVisionToast(quota.message);
+        setTimeout(() => setVisionToast(null), 4500);
+        return;
+      }
+      setHasImageGenActive(true);
+      setHasVideoGenActive(false);
+      setCodeMode(false);
+      setSummarizeMode(false);
+      if (DEFAULT_IMAGE_GEN_MODEL) {
+        setSelectedModel(DEFAULT_IMAGE_GEN_MODEL);
+      }
+      handleSend('A futuristic city at sunset with flying cars', {
+        isImageGen: true,
+        modelId: DEFAULT_IMAGE_GEN_MODEL?.id,
+        modelDisplayName: DEFAULT_IMAGE_GEN_MODEL?.name
+      });
+      return;
+    }
+
+    if (exampleType === 'summarize') {
+      setHasImageGenActive(false);
+      setHasVideoGenActive(false);
+      setCodeMode(false);
+      setSummarizeMode(true);
+      setText('Summarize this document and extract key points: ');
+      setVisionToast('Summarize Text mode active');
+      setTimeout(() => setVisionToast(null), 3000);
+      inputRef.current?.focus();
+      return;
+    }
+
+    if (exampleType === 'code') {
+      setHasImageGenActive(false);
+      setHasVideoGenActive(false);
+      setSummarizeMode(false);
+      setCodeMode(true);
+      const codeModel = MODEL_LIST.find((m) => m.id === 'qwen/qwen3.8-27b') || MODEL_LIST.find((m) => m.id?.includes('coder'));
+      if (codeModel) {
+        setSelectedModel(codeModel);
+      }
+      handleSend('Write a simple to-do app using React', {
+        codeModeOverride: true,
+        modelId: codeModel?.id,
+        modelDisplayName: codeModel?.name
+      });
     }
   };
 
@@ -1153,10 +1241,7 @@ const InputBar = ({ isCentered = false }) => {
               <button
                 type="button"
                 className="desktop-example-card"
-                onClick={() => {
-                  if (!hasVideoGenActive) handleToggleVideoGen();
-                  handleSend('A cinematic nature video with background music');
-                }}
+                onClick={() => handleExampleCardClick('video')}
               >
                 <div className="example-card-icon-box purple">
                   <Video size={18} />
@@ -1171,10 +1256,7 @@ const InputBar = ({ isCentered = false }) => {
               <button
                 type="button"
                 className="desktop-example-card"
-                onClick={() => {
-                  if (!hasImageGenActive) handleToggleImageGen();
-                  handleSend('A futuristic city at sunset with flying cars');
-                }}
+                onClick={() => handleExampleCardClick('image')}
               >
                 <div className="example-card-icon-box purple">
                   <ImageIcon size={18} />
@@ -1189,11 +1271,7 @@ const InputBar = ({ isCentered = false }) => {
               <button
                 type="button"
                 className="desktop-example-card"
-                onClick={() => {
-                  if (!summarizeMode) handleToggleSummarizeMode();
-                  setText('Summarize this document and extract key points: ');
-                  inputRef.current?.focus();
-                }}
+                onClick={() => handleExampleCardClick('summarize')}
               >
                 <div className="example-card-icon-box green">
                   <FileText size={18} />
@@ -1208,10 +1286,7 @@ const InputBar = ({ isCentered = false }) => {
               <button
                 type="button"
                 className="desktop-example-card"
-                onClick={() => {
-                  if (!codeMode) handleToggleCodeMode();
-                  handleSend('Write a simple to-do app using React');
-                }}
+                onClick={() => handleExampleCardClick('code')}
               >
                 <div className="example-card-icon-box blue">
                   <Code2 size={18} />
@@ -1226,7 +1301,7 @@ const InputBar = ({ isCentered = false }) => {
           </div>
 
           <div className="home-mobile-sections">
-          <div className="mobile-quick-tools-grid">
+          <div className="mobile-quick-tools-grid" role="region" aria-label="Quick tools">
             <button
               type="button"
               className={`quick-tool-card ${hasImageGenActive ? 'active' : ''}`}
@@ -1273,6 +1348,42 @@ const InputBar = ({ isCentered = false }) => {
                 <FileText size={22} color="#10b981" />
               </div>
               <span className="quick-tool-label">Summarize text</span>
+            </button>
+
+            <button
+              type="button"
+              className="quick-tool-card"
+              onClick={() => fileRef.current?.click()}
+            >
+              <div className="quick-tool-icon-box amber">
+                <Paperclip size={22} color="#f59e0b" />
+              </div>
+              <span className="quick-tool-label">Analyze file</span>
+            </button>
+
+            <button
+              type="button"
+              className="quick-tool-card"
+              onClick={() => {
+                setText('Write a compelling, creative piece about: ');
+                inputRef.current?.focus();
+              }}
+            >
+              <div className="quick-tool-icon-box indigo">
+                <PenTool size={22} color="#6366f1" />
+              </div>
+              <span className="quick-tool-label">Create content</span>
+            </button>
+
+            <button
+              type="button"
+              className="quick-tool-card"
+              onClick={() => navigate('/tools/view')}
+            >
+              <div className="quick-tool-icon-box teal">
+                <LayoutGrid size={22} color="#14b8a6" />
+              </div>
+              <span className="quick-tool-label">More tools</span>
             </button>
           </div>
 

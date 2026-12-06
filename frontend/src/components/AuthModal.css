@@ -101,10 +101,18 @@ html.dark .auth-card {
 }
 
 .auth-logo {
-  max-height: 40px;
-  max-width: 170px;
+  height: 46px;
+  width: auto;
+  max-width: 210px;
   object-fit: contain;
-  image-rendering: -webkit-optimize-contrast;
+  display: block;
+  user-select: none;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.08));
+}
+
+html.dark .auth-logo,
+.dark .auth-logo {
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.45));
 }
 
 .auth-title {

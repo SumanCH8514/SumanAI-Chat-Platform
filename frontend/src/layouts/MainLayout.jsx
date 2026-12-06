@@ -1,24 +1,24 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { createPortal } from 'react-dom';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { Settings, ChevronLeft, Pencil, MoreVertical, Share, Edit2, Pin, Trash2 } from 'lucide-react';
+import { Settings, ChevronLeft, Pencil, MoreVertical, Share, Edit2, Pin, Trash2, Sun, Moon, Monitor } from 'lucide-react';
 import Sidebar from '../components/Sidebar';
 import ModelSelector from '../components/ModelSelector';
 import ThemeToggle from '../components/ThemeToggle';
 import Canvas from '../components/Canvas';
 import BottomNav from '../components/BottomNav';
 import RenameModal from '../components/RenameModal';
+import ShareChatModal from '../components/ShareChatModal';
 import { useChatStore } from '../store/useChatStore';
 import { useAuthStore } from '../store/useAuthStore';
-import { generateChatTranscript } from '../utils/formatters';
+import { useTheme } from '../hooks/useTheme';
 
 export const MainLayout = ({ children, onSettingsClick, onLoginClick }) => {
   const navigate = useNavigate();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [imgError, setImgError] = useState(false);
   const [isRenameOpen, setIsRenameOpen] = useState(false);
+  const [isShareModalOpen, setIsShareModalOpen] = useState(false);
   const [showChatOptions, setShowChatOptions] = useState(false);
-  const [toastMessage, setToastMessage] = useState(null);
   const chatMenuRef = useRef(null);
   const location = useLocation();
   const canvas = useChatStore((state) => state.canvas);
@@ -29,6 +29,7 @@ export const MainLayout = ({ children, onSettingsClick, onLoginClick }) => {
   const togglePinChat = useChatStore((state) => state.togglePinChat);
   const deleteChat = useChatStore((state) => state.deleteChat);
   const { user } = useAuthStore();
+  const { theme, setTheme } = useTheme();
 
   const photoURL = user?.photoURL;
   const activeChat = chats.find((c) => c.id === activeChatId);
@@ -56,13 +57,7 @@ export const MainLayout = ({ children, onSettingsClick, onLoginClick }) => {
 
   const handleShare = () => {
     if (!activeChat) return;
-    const transcript = generateChatTranscript(activeChat.title, activeChat.messages);
-    navigator.clipboard.writeText(transcript)
-      .then(() => {
-        setToastMessage('Transcript copied to clipboard');
-        setTimeout(() => setToastMessage(null), 2500);
-      })
-      .catch(() => {});
+    setIsShareModalOpen(true);
     setShowChatOptions(false);
   };
 
@@ -76,7 +71,20 @@ export const MainLayout = ({ children, onSettingsClick, onLoginClick }) => {
   const isSidebarVisible = sidebarOpen && !authModalOpen;
   const isHome = location.pathname === '/';
   const showCanvas = canvas.isOpen && !isHome;
-  const userInitial = (user?.displayName || user?.email || 'S')[0].toUpperCase();
+  const isLoggedIn = Boolean(user && !user.isAnonymous);
+  const userInitial = (user?.displayName || user?.email || 'U')[0].toUpperCase();
+
+  const handleCycleTheme = () => {
+    const nextTheme = theme === 'light' ? 'dark' : theme === 'dark' ? 'system' : 'light';
+    setTheme(nextTheme);
+  };
+
+  const themeLabel =
+    theme === 'light'
+      ? 'Light mode (tap to switch to Dark)'
+      : theme === 'dark'
+        ? 'Dark mode (tap to switch to System)'
+        : 'Follow system (tap to switch to Light)';
 
   return (
     <div className="app-container">
@@ -163,37 +171,54 @@ export const MainLayout = ({ children, onSettingsClick, onLoginClick }) => {
                 <>
                   <button
                     type="button"
+                    className="mobile-header-theme-btn"
+                    onClick={handleCycleTheme}
+                    title={themeLabel}
+                    aria-label={themeLabel}
+                  >
+                    {theme === 'light' ? (
+                      <Sun size={19} strokeWidth={2} />
+                    ) : theme === 'dark' ? (
+                      <Moon size={19} strokeWidth={2} />
+                    ) : (
+                      <Monitor size={19} strokeWidth={2} />
+                    )}
+                  </button>
+                  <button
+                    type="button"
                     className="mobile-header-settings"
                     aria-label="Settings"
                     onClick={() => onSettingsClick && onSettingsClick('general')}
                   >
                     <Settings size={20} strokeWidth={2} />
                   </button>
-                  <div
-                    className="mobile-header-avatar"
-                    onClick={() => onSettingsClick && onSettingsClick('profile')}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        if (onSettingsClick) onSettingsClick('profile');
-                      }
-                    }}
-                    role="button"
-                    tabIndex={0}
-                    aria-label="User profile"
-                  >
-                    {photoURL && !imgError ? (
-                      <img
-                        key={photoURL}
-                        src={photoURL}
-                        alt={user?.displayName || 'User profile'}
-                        referrerPolicy="no-referrer"
-                        onError={() => setImgError(true)}
-                      />
-                    ) : (
-                      userInitial
-                    )}
-                  </div>
+                  {isLoggedIn && (
+                    <div
+                      className={`mobile-header-avatar ${photoURL && !imgError ? 'has-photo' : ''}`}
+                      onClick={() => onSettingsClick && onSettingsClick('profile')}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          if (onSettingsClick) onSettingsClick('profile');
+                        }
+                      }}
+                      role="button"
+                      tabIndex={0}
+                      aria-label="User profile"
+                    >
+                      {photoURL && !imgError ? (
+                        <img
+                          key={photoURL}
+                          src={photoURL}
+                          alt={user?.displayName || 'User profile'}
+                          referrerPolicy="no-referrer"
+                          onError={() => setImgError(true)}
+                        />
+                      ) : (
+                        userInitial
+                      )}
+                    </div>
+                  )}
                 </>
               )}
             </div>
@@ -244,12 +269,11 @@ export const MainLayout = ({ children, onSettingsClick, onLoginClick }) => {
         }}
       />
 
-      {toastMessage && typeof document !== 'undefined' && createPortal(
-        <div className="sb-toast-pill" role="status" aria-live="polite">
-          {toastMessage}
-        </div>,
-        document.body
-      )}
+      <ShareChatModal
+        isOpen={isShareModalOpen}
+        chat={activeChat}
+        onClose={() => setIsShareModalOpen(false)}
+      />
     </div>
   );
 };

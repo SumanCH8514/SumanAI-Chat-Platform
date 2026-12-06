@@ -35,6 +35,7 @@ const ExplorePage = lazy(() => import('../pages/ExplorePage'));
 const LibraryPage = lazy(() => import('../pages/LibraryPage'));
 const FilesPage = lazy(() => import('../pages/FilesPage'));
 const HistoryPage = lazy(() => import('../pages/HistoryPage'));
+const SharedChatPage = lazy(() => import('../pages/SharedChatPage'));
 
 export const AppRoutes = ({ onSettingsClick, onLoginClick }) => {
   return (
@@ -425,6 +426,11 @@ export const AppRoutes = ({ onSettingsClick, onLoginClick }) => {
           <Route path="quotas" element={<AdminQuotas />} />
           <Route path="payments" element={<AdminPayments />} />
         </Route>
+
+        <Route
+          path="/share/:shareId"
+          element={<SharedChatPage />}
+        />
 
         <Route
           path="/:chatId"

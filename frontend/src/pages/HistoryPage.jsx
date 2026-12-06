@@ -54,119 +54,6 @@ const SORT_OPTIONS = [
   { value: 'messages', label: 'Most Messages' }
 ];
 
-const FALLBACK_CHATS = [
-  {
-    id: 'chat-demo-1',
-    title: 'Design a modern graphic poster',
-    snippet: 'Image: video:Create a high-quality, cinematic 3D animated...',
-    type: 'Image',
-    msgCount: 3,
-    updatedAt: Date.now() - 1000 * 60 * 30,
-    status: 'Completed',
-    isPinned: false
-  },
-  {
-    id: 'chat-demo-2',
-    title: 'Create a high-quality cinematic video',
-    snippet: 'Image: video:Create a high-quality, cinematic 3D animated...',
-    type: 'Video',
-    msgCount: 2,
-    updatedAt: Date.now() - 1000 * 60 * 65,
-    status: 'Completed',
-    isPinned: false
-  },
-  {
-    id: 'chat-demo-3',
-    title: 'Recommend 3 great family movies',
-    snippet: 'Image: Photorealistic vertical night portrait of a young...',
-    type: 'Image',
-    msgCount: 14,
-    updatedAt: Date.now() - 1000 * 60 * 200,
-    status: 'Completed',
-    isPinned: false
-  },
-  {
-    id: 'chat-demo-4',
-    title: 'which year it is',
-    snippet: "Breaking Down the Response Let's analyze the response line...",
-    type: 'Chat',
-    msgCount: 8,
-    updatedAt: Date.now() - 1000 * 60 * 60 * 24,
-    status: 'Completed',
-    isPinned: false
-  },
-  {
-    id: 'chat-demo-5',
-    title: 'hello who are you and which model',
-    snippet: "Introduction Greetings! I'm SumanAI, a high-performance...",
-    type: 'Chat',
-    msgCount: 2,
-    updatedAt: Date.now() - 1000 * 60 * 60 * 48,
-    status: 'Completed',
-    isPinned: false
-  },
-  {
-    id: 'chat-demo-6',
-    title: 'image generation chat',
-    snippet: 'Image: For people who want a magazine feel instead of a...',
-    type: 'Image',
-    msgCount: 38,
-    updatedAt: Date.now() - 1000 * 60 * 60 * 72,
-    status: 'Completed',
-    isPinned: false
-  },
-  {
-    id: 'chat-demo-7',
-    title: 'who is Narendra Modi',
-    snippet: "The Ocean's Majesty The ocean's waves crash on the shore...",
-    type: 'Chat',
-    msgCount: 4,
-    updatedAt: Date.now() - 1000 * 60 * 60 * 72,
-    status: 'Completed',
-    isPinned: false
-  },
-  {
-    id: 'chat-demo-8',
-    title: 'Generate a python code to reorder',
-    snippet: "Introduction Hello, I'm SumanAI, a highly advanced languag...",
-    type: 'Code',
-    msgCount: 12,
-    updatedAt: Date.now() - 1000 * 60 * 60 * 72,
-    status: 'Error',
-    isPinned: false
-  },
-  {
-    id: 'chat-demo-9',
-    title: 'Provide a comprehensive briefing',
-    snippet: "Error: 5006: Error: Length of '/prompt' must be <= 2048. Please...",
-    type: 'Code',
-    msgCount: 34,
-    updatedAt: Date.now() - 1000 * 60 * 60 * 96,
-    status: 'Error',
-    isPinned: false
-  },
-  {
-    id: 'chat-demo-10',
-    title: 'write me a stylish Python code',
-    snippet: 'SumanAI - Model: Gpt Oss 120b Below is a self-contained...',
-    type: 'Code',
-    msgCount: 8,
-    updatedAt: Date.now() - 1000 * 60 * 60 * 550,
-    status: 'Completed',
-    isPinned: false
-  },
-  {
-    id: 'chat-demo-11',
-    title: 'Analyze revenue growth trajectory',
-    snippet: 'Financial projections model with compounding annualized margins...',
-    type: 'Chat',
-    msgCount: 6,
-    updatedAt: Date.now() - 1000 * 60 * 60 * 600,
-    status: 'Completed',
-    isPinned: false
-  }
-];
-
 export const HistoryPage = () => {
   const navigate = useNavigate();
   const { chats, createNewChat, renameChat, togglePinChat, deleteChat, clearAll, isSyncing, syncChats } = useChatStore();
@@ -228,27 +115,25 @@ export const HistoryPage = () => {
   };
 
   const allRecords = useMemo(() => {
-    if (chats.length > 0) {
-      return chats.map((c) => ({
-        id: c.id,
-        title: c.title || 'Untitled Session',
-        snippet: getChatSnippet(c),
-        type: detectChatType(c),
-        msgCount: c.messages?.length || 0,
-        updatedAt: c.updatedAt || c.createdAt || 0,
-        status: detectChatStatus(c),
-        isPinned: Boolean(c.isPinned),
-        messages: c.messages || []
-      }));
+    if (!Array.isArray(chats) || chats.length === 0) {
+      return [];
     }
-    return FALLBACK_CHATS;
+    return chats.map((c) => ({
+      id: c.id,
+      title: c.title || 'Untitled Session',
+      snippet: getChatSnippet(c),
+      type: detectChatType(c),
+      msgCount: c.messages?.length || 0,
+      updatedAt: c.updatedAt || c.createdAt || 0,
+      status: detectChatStatus(c),
+      isPinned: Boolean(c.isPinned),
+      messages: c.messages || []
+    }));
   }, [chats]);
 
   const stats = useMemo(() => {
-    const totalSessions = allRecords === FALLBACK_CHATS ? 11 : allRecords.length;
-    const totalMessages = allRecords === FALLBACK_CHATS
-      ? 282
-      : allRecords.reduce((acc, c) => acc + (c.msgCount || 0), 0);
+    const totalSessions = allRecords.length;
+    const totalMessages = allRecords.reduce((acc, c) => acc + (c.msgCount || 0), 0);
     const pinnedCount = allRecords.filter((c) => c.isPinned).length;
     return { totalSessions, totalMessages, pinnedCount };
   }, [allRecords]);
@@ -316,7 +201,8 @@ export const HistoryPage = () => {
   };
 
   const handleExportAllJson = () => {
-    const payload = JSON.stringify(chats.length > 0 ? chats : FALLBACK_CHATS, null, 2);
+    if (allRecords.length === 0) return;
+    const payload = JSON.stringify(chats, null, 2);
     const blob = new Blob([payload], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement('a');
@@ -406,7 +292,8 @@ export const HistoryPage = () => {
             type="button"
             className="history-action-btn-outline"
             onClick={handleExportAllJson}
-            title="Export all conversations"
+            disabled={allRecords.length === 0}
+            title={allRecords.length === 0 ? 'No conversations to export' : 'Export all conversations'}
           >
             <Download size={14} />
             <span>Export Archive</span>
@@ -809,48 +696,50 @@ export const HistoryPage = () => {
           </div>
         )}
 
-        <footer className="history-pagination-bar">
-          <span className="pagination-info">
-            Showing <span className="pagination-highlight">{paginatedRecords.length > 0 ? startIndex + 1 : 0}–{startIndex + paginatedRecords.length}</span> of <span className="pagination-highlight">{totalItems}</span> conversations
-          </span>
-          <div className="pagination-controls">
-            <button
-              type="button"
-              className="page-nav-btn"
-              disabled={currentPage === 1}
-              onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-              title="Previous page"
-              aria-label="Previous page"
-            >
-              <ChevronLeft size={16} strokeWidth={2.2} />
-            </button>
-            {visiblePages.map((item, idx) =>
-              item === '...' ? (
-                <span key={`ellipsis-${idx}`} className="page-ellipsis">...</span>
-              ) : (
-                <button
-                  key={`page-${item}`}
-                  type="button"
-                  className={`page-num-btn ${currentPage === item ? 'active' : ''}`}
-                  onClick={() => setCurrentPage(item)}
-                  aria-label={`Page ${item}`}
-                >
-                  {item}
-                </button>
-              )
-            )}
-            <button
-              type="button"
-              className="page-nav-btn"
-              disabled={currentPage >= totalPages}
-              onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-              title="Next page"
-              aria-label="Next page"
-            >
-              <ChevronRight size={16} strokeWidth={2.2} />
-            </button>
-          </div>
-        </footer>
+        {filteredRecords.length > 0 && (
+          <footer className="history-pagination-bar">
+            <span className="pagination-info">
+              Showing <span className="pagination-highlight">{paginatedRecords.length > 0 ? startIndex + 1 : 0}–{startIndex + paginatedRecords.length}</span> of <span className="pagination-highlight">{totalItems}</span> conversations
+            </span>
+            <div className="pagination-controls">
+              <button
+                type="button"
+                className="page-nav-btn"
+                disabled={currentPage === 1}
+                onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                title="Previous page"
+                aria-label="Previous page"
+              >
+                <ChevronLeft size={16} strokeWidth={2.2} />
+              </button>
+              {visiblePages.map((item, idx) =>
+                item === '...' ? (
+                  <span key={`ellipsis-${idx}`} className="page-ellipsis">...</span>
+                ) : (
+                  <button
+                    key={`page-${item}`}
+                    type="button"
+                    className={`page-num-btn ${currentPage === item ? 'active' : ''}`}
+                    onClick={() => setCurrentPage(item)}
+                    aria-label={`Page ${item}`}
+                  >
+                    {item}
+                  </button>
+                )
+              )}
+              <button
+                type="button"
+                className="page-nav-btn"
+                disabled={currentPage >= totalPages}
+                onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                title="Next page"
+                aria-label="Next page"
+              >
+                <ChevronRight size={16} strokeWidth={2.2} />
+              </button>
+            </div>
+          </footer>
+        )}
       </main>
 
       {renameTarget && (

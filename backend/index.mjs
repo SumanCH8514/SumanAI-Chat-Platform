@@ -817,6 +817,88 @@ export default {
         }
       }
 
+      if (url.pathname === "/api/save-uncensored-image") {
+        try {
+          const isGoogleAuth = await isGoogleAuthenticated(request, env);
+          if (!isGoogleAuth) {
+            return new Response(JSON.stringify({
+              error: "Please sign in with Google to save generated images."
+            }), {
+              status: 401,
+              headers: { "Content-Type": "application/json", ...corsHeaders }
+            });
+          }
+
+          if (!env.R2_BUCKET) {
+            return new Response(JSON.stringify({ error: "R2 storage bucket is not configured." }), {
+              status: 500,
+              headers: { "Content-Type": "application/json", ...corsHeaders }
+            });
+          }
+
+          const imageUrlInput = typeof body?.imageUrl === "string" ? body.imageUrl.trim() : "";
+          const imageDataUrl = typeof body?.imageDataUrl === "string" ? body.imageDataUrl.trim() : "";
+
+          let imageBuffer = null;
+          let contentType = "image/png";
+
+          if (imageDataUrl.startsWith("data:image/")) {
+            const match = imageDataUrl.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/);
+            if (match) {
+              contentType = match[1];
+              const binStr = atob(match[2]);
+              const bytes = new Uint8Array(binStr.length);
+              for (let i = 0; i < binStr.length; i++) {
+                bytes[i] = binStr.charCodeAt(i);
+              }
+              imageBuffer = bytes.buffer;
+            }
+          } else if (imageUrlInput.startsWith("https://")) {
+            const hfToken = (env.HF_TOKEN || "").trim();
+            const fetchHeaders = {};
+            if (hfToken && imageUrlInput.includes(".hf.space")) {
+              fetchHeaders["Authorization"] = `Bearer ${hfToken}`;
+            }
+            const imgRes = await fetch(imageUrlInput, { headers: fetchHeaders });
+            if (imgRes.ok) {
+              contentType = imgRes.headers.get("content-type") || "image/png";
+              imageBuffer = await imgRes.arrayBuffer();
+            }
+          }
+
+          if (!imageBuffer || imageBuffer.byteLength === 0) {
+            return new Response(JSON.stringify({ error: "Failed to read generated image data for R2 upload." }), {
+              status: 400,
+              headers: { "Content-Type": "application/json", ...corsHeaders }
+            });
+          }
+
+          const ext = contentType.includes("webp") ? "webp" : contentType.includes("jpeg") || contentType.includes("jpg") ? "jpg" : "png";
+          const r2Key = `uncensored/SumanAI_uncensored_${Date.now()}_${crypto.randomUUID().slice(0, 8)}.${ext}`;
+          await env.R2_BUCKET.put(r2Key, imageBuffer, {
+            httpMetadata: {
+              contentType,
+              cacheControl: "public, max-age=31536000"
+            }
+          });
+          const permanentUrl = `https://cdn.sumanai.r2.sumanonline.com/${r2Key}`;
+
+          return new Response(JSON.stringify({
+            success: true,
+            imageUrl: permanentUrl,
+            r2Key
+          }), {
+            status: 200,
+            headers: { "Content-Type": "application/json", ...corsHeaders }
+          });
+        } catch (err) {
+          return new Response(JSON.stringify({ error: err.message || "Failed to save image to R2." }), {
+            status: 500,
+            headers: { "Content-Type": "application/json", ...corsHeaders }
+          });
+        }
+      }
+
       if (url.pathname === "/api/generate-uncensored-image") {
         try {
           const isGoogleAuth = await isGoogleAuthenticated(request, env);
@@ -1564,10 +1646,10 @@ export default {
 
       const cloudflareSupportedModels = new Set([
         '@cf/meta/llama-3.3-70b-instruct-fp8-fast',
-        '@cf/deepseek-ai/deepseek-r1-distill-qwen-32b',
+        '@cf/deepseek-ai/deepseek-v4.1-flash-1017',
+        '@cf/google/gemma-4-26b-a4b-it',
         '@cf/qwen/qwen2.5-72b-instruct',
         '@cf/meta/llama-3.1-8b-instruct',
-        '@cf/meta/llama-3.1-8b-instruct-fp8',
         '@cf/meta/llama-3.2-11b-vision-instruct',
         '@cf/black-forest-labs/flux-1-schnell',
         '@cf/black-forest-labs/flux-2-dev',
@@ -1587,7 +1669,8 @@ export default {
         'z-ai/glm-5.3': 'nvidia/llama-3.1-nemotron-70b-instruct',
         'z-ai/glm-5.3-flash': 'nvidia/llama-3.1-nemotron-70b-instruct',
         'moonshotai/kimi-k3': 'meta/llama-3.3-70b-instruct',
-        '@cf/meta/llama-3.1-8b-instruct': '@cf/meta/llama-3.1-8b-instruct-fp8',
+        '@cf/meta/llama-3.1-8b-instruct-fp8': '@cf/google/gemma-4-26b-a4b-it',
+        '@cf/deepseek-ai/deepseek-r1-distill-qwen-32b': '@cf/deepseek-ai/deepseek-v4.1-flash-1017',
         '@cf/qwen/qwen2.5-72b-instruct': 'qwen/qwen3.8-27b',
         'meta/llama-3.2-11b-vision-instruct': '@cf/meta/llama-3.2-11b-vision-instruct',
         'llama-3.2-11b-vision-preview': '@cf/meta/llama-3.2-11b-vision-instruct',

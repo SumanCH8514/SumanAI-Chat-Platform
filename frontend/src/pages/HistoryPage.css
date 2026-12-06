@@ -93,6 +93,7 @@
 .history-action-btn-outline {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
   height: 36px;
   padding: 0 14px;
@@ -104,6 +105,7 @@
   color: #0f172a;
   cursor: pointer;
   font-family: inherit;
+  white-space: nowrap;
   transition: all 0.15s ease;
 }
 
@@ -120,6 +122,7 @@
 .history-btn-new-chat {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
   height: 36px;
   padding: 0 16px;
@@ -131,6 +134,7 @@
   font-weight: 600;
   cursor: pointer;
   font-family: inherit;
+  white-space: nowrap;
   transition: background 0.15s ease, transform 0.15s ease;
 }
 
@@ -1320,13 +1324,87 @@ html.dark .history-pagination-bar .page-num-btn.active,
 
 @media (max-width: 1024px) {
   .history-metrics-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
   }
 }
 
 @media (max-width: 768px) {
   .history-page-wrap {
     padding: 16px 14px calc(85px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .history-header-actions {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .history-header-actions .history-action-btn-outline,
+  .history-header-actions .history-btn-new-chat {
+    height: 38px;
+    padding: 0 10px;
+    font-size: 12.5px;
+    border-radius: 10px;
+    white-space: nowrap;
+  }
+
+  .history-header-actions .history-action-btn-outline:first-child {
+    flex: 0 0 auto;
+    padding: 0 12px;
+  }
+
+  .history-header-actions .history-action-btn-outline:nth-child(2),
+  .history-header-actions .history-btn-new-chat {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .history-metrics-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+
+  .history-metric-card {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 12px 10px;
+    border-radius: 12px;
+  }
+
+  .history-metric-card .metric-icon-box {
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+  }
+
+  .history-metric-card .metric-icon-box svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  .history-metric-card .metric-number {
+    font-size: 18px;
+  }
+
+  .history-metric-card .metric-label {
+    font-size: 11px;
+    line-height: 1.25;
+  }
+
+  .history-metric-card .metric-corner-icon {
+    width: 36px;
+    height: 36px;
+    right: -4px;
+    bottom: -6px;
+  }
+
+  .history-metric-card .metric-corner-icon svg {
+    width: 32px;
+    height: 32px;
   }
 
   .history-pagination-bar {

@@ -4,8 +4,16 @@ export const truncateText = (str, maxLength = 30) => {
 };
 
 export const getUserDisplayName = (user) => {
-  if (!user) return 'User';
-  return user.displayName?.split(' ')[0] || user.email?.split('@')[0] || 'User';
+  if (!user || user.isAnonymous) return 'User';
+  const trimmedName = user.displayName?.trim();
+  if (trimmedName) {
+    return trimmedName.split(/\s+/)[0] || 'User';
+  }
+  const emailPrefix = user.email?.split('@')[0]?.trim();
+  if (emailPrefix) {
+    return emailPrefix;
+  }
+  return 'User';
 };
 
 export const generateChatTranscript = (title, messages = []) => {
