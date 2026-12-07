@@ -655,6 +655,38 @@ export default {
           }
 
           if (env.R2_BUCKET) {
+            if (key.startsWith("uncensored/")) {
+              const fileName = key.slice("uncensored/".length);
+              if (!fileName || fileName.includes("..")) {
+                return new Response(JSON.stringify({ error: "Invalid uncensored asset key" }), {
+                  status: 400,
+                  headers: { "Content-Type": "application/json", ...corsHeaders }
+                });
+              }
+              const deletedKey = `deleted/${fileName}`;
+              const existingObj = await env.R2_BUCKET.get(key);
+              if (existingObj) {
+                const fileData = await existingObj.arrayBuffer();
+                await env.R2_BUCKET.put(deletedKey, fileData, {
+                  httpMetadata: existingObj.httpMetadata,
+                  customMetadata: {
+                    ...(existingObj.customMetadata || {}),
+                    originalKey: key,
+                    deletedAt: new Date().toISOString()
+                  }
+                });
+                await env.R2_BUCKET.delete(key);
+              }
+              return new Response(JSON.stringify({
+                success: true,
+                deletedKey: key,
+                movedTo: existingObj ? deletedKey : null
+              }), {
+                status: 200,
+                headers: { "Content-Type": "application/json", ...corsHeaders }
+              });
+            }
+
             try {
               await env.R2_BUCKET.delete(key);
             } catch {
@@ -724,7 +756,7 @@ export default {
           return new Response(JSON.stringify({
             success: true,
             key,
-            url: `https://cdn.sumanai.r2.sumanonline.com/${key}`
+            url: `https://cdn.sumanai.r2.sumanonline.com/${key}?sumanai_watermarked=1`
           }), {
             status: 200,
             headers: { "Content-Type": "application/json", ...corsHeaders }

@@ -113,16 +113,12 @@ const GeneratedImageCard = ({ src, alt, promptText }) => {
   const [quotaState, setQuotaState] = useState(null);
   const [quotaToast, setQuotaToast] = useState(null);
   const [loadError, setLoadError] = useState(false);
-  const isPermanentR2Url = typeof src === 'string' && (
-    src.includes('cdn.sumanai.r2.sumanonline.com') ||
-    src.includes('/generated-images/') ||
-    src.includes('sumanai_watermarked=1')
-  );
+  const isAlreadyWatermarked = typeof src === 'string' && src.includes('sumanai_watermarked=1');
 
   const [watermarkedSrc, setWatermarkedSrc] = useState(null);
   const [isRendering, setIsRendering] = useState(() => {
     if (!src || typeof src !== 'string' || !src.trim()) return false;
-    if (isPermanentR2Url) return false;
+    if (isAlreadyWatermarked) return false;
     return true;
   });
 
@@ -131,7 +127,8 @@ const GeneratedImageCard = ({ src, alt, promptText }) => {
 
   useEffect(() => {
     let isMounted = true;
-    if (!src || typeof src !== 'string' || !src.trim() || isPermanentR2Url) {
+    if (!src || typeof src !== 'string' || !src.trim() || isAlreadyWatermarked) {
+      setIsRendering(false);
       return;
     }
 
@@ -168,7 +165,12 @@ const GeneratedImageCard = ({ src, alt, promptText }) => {
 
             if (uploadRes.ok) {
               const uploadData = await uploadRes.json();
-              const permanentUrl = uploadData?.url || (uploadData?.key ? `https://cdn.sumanai.r2.sumanonline.com/${uploadData.key}` : null);
+              const rawPermanentUrl = uploadData?.url || (uploadData?.key ? `https://cdn.sumanai.r2.sumanonline.com/${uploadData.key}` : null);
+              const permanentUrl = rawPermanentUrl
+                ? (rawPermanentUrl.includes('sumanai_watermarked=1')
+                    ? rawPermanentUrl
+                    : `${rawPermanentUrl}${rawPermanentUrl.includes('?') ? '&' : '?'}sumanai_watermarked=1`)
+                : null;
               if (permanentUrl && isMounted) {
                 const chatStore = useChatStore.getState();
                 if (typeof chatStore.replaceImageUrl === 'function') {
@@ -207,7 +209,7 @@ const GeneratedImageCard = ({ src, alt, promptText }) => {
     return () => {
       isMounted = false;
     };
-  }, [src, cleanPrompt, isPermanentR2Url]);
+  }, [src, cleanPrompt, isAlreadyWatermarked]);
 
   useEffect(() => {
     return () => {

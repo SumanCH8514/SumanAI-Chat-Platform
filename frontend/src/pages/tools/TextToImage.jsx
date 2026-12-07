@@ -4,7 +4,7 @@ import {
   Home, BookOpen, ExternalLink, Image as ImageIcon,
   Download, Copy, Check, RefreshCw, Maximize2, X,
   Wand2, Sparkles, Layers, ShieldCheck, Zap, Clock,
-  ArrowRight, Loader2, Trash2
+  ArrowRight, Loader2, Trash2, Eye, EyeOff
 } from 'lucide-react';
 import { chatService } from '../../services/ChatService';
 import { downloadImage } from '../../utils/downloadUtils';
@@ -61,6 +61,7 @@ export const TextToImage = () => {
   const [copied, setCopied] = useState(false);
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const [recentGallery, setRecentGallery] = useState(DEFAULT_RECENT_IMAGES);
+  const [isRecentBlurred, setIsRecentBlurred] = useState(true);
 
   useEffect(() => {
     try {
@@ -532,28 +533,48 @@ export const TextToImage = () => {
                 <Clock size={14} className="recent-clock-icon" />
                 <span>Recent Generations</span>
               </div>
-              <button
-                type="button"
-                className="view-library-link"
-                onClick={() => navigate('/files')}
-              >
-                <span>View Library</span>
-                <ArrowRight size={13} />
-              </button>
+              <div className="recent-header-actions">
+                {recentGallery.length > 0 && (
+                  <button
+                    type="button"
+                    className={`recent-blur-toggle-btn${isRecentBlurred ? ' is-blurred' : ''}`}
+                    onClick={() => setIsRecentBlurred((prev) => !prev)}
+                    aria-pressed={!isRecentBlurred}
+                    aria-label={isRecentBlurred ? 'Unblur all recent generation previews' : 'Blur all recent generation previews'}
+                    title={isRecentBlurred ? 'Unblur all previews' : 'Blur all previews'}
+                  >
+                    {isRecentBlurred ? <Eye size={13} /> : <EyeOff size={13} />}
+                    <span>{isRecentBlurred ? 'Unblur' : 'Blur'}</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="view-library-link"
+                  onClick={() => navigate('/files')}
+                >
+                  <span>View Library</span>
+                  <ArrowRight size={13} />
+                </button>
+              </div>
             </div>
 
             <div className="recent-thumbs-row">
               {recentGallery.map((item, idx) => (
                 <div
                   key={idx}
-                  className="recent-thumb-wrapper"
+                  className={`recent-thumb-wrapper${isRecentBlurred ? ' is-blurred' : ''}`}
                   onClick={() => {
                     setPrompt(item.prompt);
                     setGeneratedImageUrl(item.url);
                   }}
-                  title={item.prompt}
+                  title={isRecentBlurred ? 'Click to view generated image' : item.prompt}
                 >
-                  <img src={item.url} alt={item.prompt} className="recent-thumb-img" />
+                  <img
+                    src={item.url}
+                    alt={item.prompt}
+                    className={`recent-thumb-img${isRecentBlurred ? ' is-blurred' : ''}`}
+                    draggable={false}
+                  />
                 </div>
               ))}
             </div>

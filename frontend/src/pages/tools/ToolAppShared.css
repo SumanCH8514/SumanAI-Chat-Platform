@@ -651,6 +651,53 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 10px;
+}
+
+.recent-header-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.recent-blur-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: #f1f5f9;
+  border: 1px solid #e2e8f0;
+  border-radius: 7px;
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #334155;
+  cursor: pointer;
+  font-family: inherit;
+  line-height: 1.2;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.1s ease;
+}
+
+.recent-blur-toggle-btn:hover {
+  background: #e2e8f0;
+  border-color: #cbd5e1;
+  color: #0f172a;
+}
+
+.recent-blur-toggle-btn:active {
+  transform: scale(0.97);
+}
+
+.recent-blur-toggle-btn.is-blurred {
+  background: rgba(37, 99, 235, 0.08);
+  border-color: rgba(37, 99, 235, 0.24);
+  color: #1d4ed8;
+}
+
+.recent-blur-toggle-btn.is-blurred:hover {
+  background: rgba(37, 99, 235, 0.14);
+  border-color: rgba(37, 99, 235, 0.36);
+  color: #1e40af;
 }
 
 .recent-title-wrap {
@@ -710,11 +757,24 @@
   border-color: #3b82f6;
 }
 
+.recent-thumb-wrapper.is-blurred {
+  position: relative;
+}
+
 .recent-thumb-img {
   width: 100%;
   height: 100%;
   object-fit: cover;
   display: block;
+  transition: filter 0.22s ease, transform 0.22s ease;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.recent-thumb-img.is-blurred {
+  filter: blur(14px);
+  transform: scale(1.12);
+  pointer-events: none;
 }
 
 [data-theme='dark'] .tool-app-wrapper {
@@ -853,6 +913,30 @@
 [data-theme='dark'] .recent-thumb-wrapper {
   background: #0f172a;
   border-color: #334155;
+}
+
+[data-theme='dark'] .recent-blur-toggle-btn {
+  background: #1e293b;
+  border-color: #334155;
+  color: #cbd5e1;
+}
+
+[data-theme='dark'] .recent-blur-toggle-btn:hover {
+  background: #334155;
+  border-color: #475569;
+  color: #f8fafc;
+}
+
+[data-theme='dark'] .recent-blur-toggle-btn.is-blurred {
+  background: rgba(59, 130, 246, 0.16);
+  border-color: rgba(59, 130, 246, 0.34);
+  color: #93c5fd;
+}
+
+[data-theme='dark'] .recent-blur-toggle-btn.is-blurred:hover {
+  background: rgba(59, 130, 246, 0.24);
+  border-color: rgba(59, 130, 246, 0.48);
+  color: #bfdbfe;
 }
 
 @media (max-width: 1024px) {

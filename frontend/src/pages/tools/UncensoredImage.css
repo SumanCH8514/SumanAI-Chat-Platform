@@ -593,6 +593,7 @@
 .ratio-9-16 { width: 10px; height: 18px; }
 .ratio-4-3 { width: 16px; height: 12px; }
 .ratio-3-4 { width: 12px; height: 16px; }
+.ratio-original { width: 15px; height: 15px; border-style: dashed; }
 
 .ratio-labels {
   display: flex;
@@ -845,6 +846,12 @@
 .output-action-icon-btn:hover:not(:disabled) {
   background: #f8fafc;
   color: #0f172a;
+}
+
+.output-action-icon-btn.danger:hover:not(:disabled) {
+  background: #fef2f2;
+  border-color: #fecaca;
+  color: #dc2626;
 }
 
 .output-action-icon-btn:disabled {
@@ -1107,6 +1114,53 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 10px;
+}
+
+.recent-header-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.recent-blur-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: #f1f5f9;
+  border: 1px solid #e2e8f0;
+  border-radius: 7px;
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #334155;
+  cursor: pointer;
+  font-family: inherit;
+  line-height: 1.2;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.1s ease;
+}
+
+.recent-blur-toggle-btn:hover {
+  background: #e2e8f0;
+  border-color: #cbd5e1;
+  color: #0f172a;
+}
+
+.recent-blur-toggle-btn:active {
+  transform: scale(0.97);
+}
+
+.recent-blur-toggle-btn.is-blurred {
+  background: rgba(124, 58, 237, 0.08);
+  border-color: rgba(124, 58, 237, 0.24);
+  color: #6d28d9;
+}
+
+.recent-blur-toggle-btn.is-blurred:hover {
+  background: rgba(124, 58, 237, 0.14);
+  border-color: rgba(124, 58, 237, 0.36);
+  color: #5b21b6;
 }
 
 .recent-title-wrap {
@@ -1165,11 +1219,24 @@
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
 }
 
+.recent-thumb-item.is-blurred {
+  position: relative;
+}
+
 .recent-thumb-img {
   width: 100%;
   height: 100%;
   object-fit: cover;
   display: block;
+  transition: filter 0.22s ease, transform 0.22s ease;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.recent-thumb-img.is-blurred {
+  filter: blur(14px);
+  transform: scale(1.12);
+  pointer-events: none;
 }
 
 .recent-thumb-skeleton {
@@ -1219,6 +1286,109 @@
   font-size: 11px;
   color: #64748b;
   line-height: 1.35;
+}
+
+.uncensored-confirm-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100001;
+  background: rgba(15, 23, 42, 0.55);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.uncensored-confirm-card {
+  width: 100%;
+  max-width: 390px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  padding: 22px 22px 18px;
+  box-shadow: 0 20px 45px rgba(15, 23, 42, 0.18);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 10px;
+}
+
+.uncensored-confirm-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #dc2626;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 2px;
+}
+
+.uncensored-confirm-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.uncensored-confirm-text {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #64748b;
+}
+
+.uncensored-confirm-actions {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.uncensored-confirm-cancel,
+.uncensored-confirm-delete {
+  flex: 1;
+  height: 38px;
+  border-radius: 9px;
+  font-size: 13px;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.uncensored-confirm-cancel {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  color: #334155;
+}
+
+.uncensored-confirm-cancel:hover:not(:disabled) {
+  background: #f1f5f9;
+  color: #0f172a;
+}
+
+.uncensored-confirm-delete {
+  background: #dc2626;
+  border: 1px solid #dc2626;
+  color: #ffffff;
+}
+
+.uncensored-confirm-delete:hover:not(:disabled) {
+  background: #b91c1c;
+  border-color: #b91c1c;
+}
+
+.uncensored-confirm-cancel:disabled,
+.uncensored-confirm-delete:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 
 .uncensored-lightbox-overlay {
@@ -1468,9 +1638,87 @@ html.dark .output-action-icon-btn,
   color: #94a3b8;
 }
 
+html.dark .output-action-icon-btn:hover:not(:disabled),
+.dark .output-action-icon-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.06);
+  color: #f8fafc;
+}
+
+html.dark .output-action-icon-btn.danger:hover:not(:disabled),
+.dark .output-action-icon-btn.danger:hover:not(:disabled) {
+  background: rgba(239, 68, 68, 0.14);
+  border-color: rgba(239, 68, 68, 0.34);
+  color: #f87171;
+}
+
+html.dark .uncensored-confirm-card,
+.dark .uncensored-confirm-card {
+  background: #161b26;
+  border-color: rgba(255, 255, 255, 0.1);
+  box-shadow: 0 24px 50px rgba(0, 0, 0, 0.45);
+}
+
+html.dark .uncensored-confirm-icon,
+.dark .uncensored-confirm-icon {
+  background: rgba(239, 68, 68, 0.14);
+  border-color: rgba(239, 68, 68, 0.3);
+  color: #f87171;
+}
+
+html.dark .uncensored-confirm-title,
+.dark .uncensored-confirm-title {
+  color: #f8fafc;
+}
+
+html.dark .uncensored-confirm-text,
+.dark .uncensored-confirm-text {
+  color: #94a3b8;
+}
+
+html.dark .uncensored-confirm-cancel,
+.dark .uncensored-confirm-cancel {
+  background: #1e293b;
+  border-color: rgba(255, 255, 255, 0.12);
+  color: #cbd5e1;
+}
+
+html.dark .uncensored-confirm-cancel:hover:not(:disabled),
+.dark .uncensored-confirm-cancel:hover:not(:disabled) {
+  background: #334155;
+  color: #f8fafc;
+}
+
 html.dark .recent-thumb-item,
 .dark .recent-thumb-item {
   border-color: rgba(255, 255, 255, 0.1);
+}
+
+html.dark .recent-blur-toggle-btn,
+.dark .recent-blur-toggle-btn {
+  background: #1e293b;
+  border-color: rgba(255, 255, 255, 0.12);
+  color: #cbd5e1;
+}
+
+html.dark .recent-blur-toggle-btn:hover,
+.dark .recent-blur-toggle-btn:hover {
+  background: #334155;
+  border-color: rgba(255, 255, 255, 0.2);
+  color: #f8fafc;
+}
+
+html.dark .recent-blur-toggle-btn.is-blurred,
+.dark .recent-blur-toggle-btn.is-blurred {
+  background: rgba(139, 92, 246, 0.16);
+  border-color: rgba(139, 92, 246, 0.34);
+  color: #c4b5fd;
+}
+
+html.dark .recent-blur-toggle-btn.is-blurred:hover,
+.dark .recent-blur-toggle-btn.is-blurred:hover {
+  background: rgba(139, 92, 246, 0.24);
+  border-color: rgba(139, 92, 246, 0.48);
+  color: #ddd6fe;
 }
 
 .mobile-title-text,
@@ -1810,6 +2058,12 @@ html.dark .recent-thumb-item,
     height: 18px !important;
   }
 
+  .ratio-box-icon.ratio-original {
+    width: 16px !important;
+    height: 16px !important;
+    border-style: dashed !important;
+  }
+
   .ratio-labels {
     display: flex !important;
     flex-direction: column !important;
@@ -2071,6 +2325,15 @@ html.dark .recent-thumb-item,
   }
 
   .view-library-btn {
+    font-size: 11px !important;
+  }
+
+  .recent-header-actions {
+    gap: 8px !important;
+  }
+
+  .recent-blur-toggle-btn {
+    padding: 4px 8px !important;
     font-size: 11px !important;
   }
 

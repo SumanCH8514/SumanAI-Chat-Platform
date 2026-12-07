@@ -1,7 +1,7 @@
 import { env } from '../config/env.js';
 
-export const WATERMARK_TEXT = 'SumanAI';
-export const WATERMARK_PRIMARY_TEXT = 'SumanAI';
+export const WATERMARK_TEXT = 'SumanOnline AI';
+export const WATERMARK_PRIMARY_TEXT = 'SumanOnline AI';
 
 export const calculateWatermarkLayout = (width, height) => {
   if (!width || !height || width <= 0 || height <= 0) {
@@ -66,9 +66,8 @@ export const applySumanAIWatermark = (imageSource, options = {}) => {
     }
 
     if (
-      imageSource.includes('sumanai_watermarked=1') ||
-      imageSource.includes('cdn.sumanai.r2.sumanonline.com') ||
-      imageSource.includes('/generated-images/')
+      !options.force &&
+      (imageSource.includes('sumanai_watermarked=1') || imageSource.includes('/uncensored/'))
     ) {
       return resolve(imageSource);
     }
@@ -115,7 +114,10 @@ export const applySumanAIWatermark = (imageSource, options = {}) => {
       if (imageSource.startsWith('http')) {
         try {
           const baseUrl = (env?.WORKER_URL || '').replace(/\/+$/, '');
-          const proxyUrl = `${baseUrl}/api/proxy-image?url=${encodeURIComponent(imageSource)}`;
+          const isR2Asset = imageSource.includes('cdn.sumanai.r2.sumanonline.com');
+          const proxyUrl = isR2Asset
+            ? `${baseUrl}/api/r2-asset?url=${encodeURIComponent(imageSource)}`
+            : `${baseUrl}/api/proxy-image?url=${encodeURIComponent(imageSource)}`;
           const response = await fetch(proxyUrl);
           if (response.ok) {
             const blob = await response.blob();

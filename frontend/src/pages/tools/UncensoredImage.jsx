@@ -3,9 +3,9 @@ import { useNavigate } from 'react-router-dom';
 import {
   Home, BookOpen, ExternalLink, Image as ImageIcon,
   Flame, Zap, Sparkles, Wand2, Info, Dices,
-  Download, Maximize2, Trash2, ShieldCheck, Layers,
+  Download, Maximize2, Trash2, Eraser, ShieldCheck, Layers,
   Clock, ArrowRight, X, Upload, Check, Cpu, RefreshCw, Copy, ChevronDown, ChevronUp,
-  Sliders, MoreVertical
+  Sliders, MoreVertical, Eye, EyeOff
 } from 'lucide-react';
 import { auth } from '../../config/firebase';
 import { env } from '../../config/env';
@@ -22,8 +22,85 @@ const ASPECT_RATIOS = [
   { id: '1344x768 (16:9)', ratioId: '16:9', label: 'Landscape', mobileLabel: 'Widescreen', iconClass: 'ratio-16-9' },
   { id: '768x1344 (9:16)', ratioId: '9:16', label: 'Portrait', mobileLabel: 'Portrait', iconClass: 'ratio-9-16' },
   { id: '1184x864 (4:3)', ratioId: '4:3', label: 'Standard', mobileLabel: 'Standard', iconClass: 'ratio-4-3' },
-  { id: '864x1184 (3:4)', ratioId: '3:4', label: 'Vertical', mobileLabel: 'Vertical', iconClass: 'ratio-3-4' }
+  { id: '864x1184 (3:4)', ratioId: '3:4', label: 'Vertical', mobileLabel: 'Vertical', iconClass: 'ratio-3-4' },
+  { id: 'original', ratioId: 'Original', label: 'Same as image', mobileLabel: 'Same as image', iconClass: 'ratio-original' }
 ];
+
+const SUPPORTED_RATIO_CANDIDATES = [
+  { id: '1024x1024 (1:1)', ratioId: '1:1', gradio: 'Square · 1:1 (1024x1024)', ratio: 1 },
+  { id: '1344x768 (16:9)', ratioId: '16:9', gradio: 'Landscape · 16:9 (1344x768)', ratio: 16 / 9 },
+  { id: '768x1344 (9:16)', ratioId: '9:16', gradio: 'Portrait · 9:16 (768x1344)', ratio: 9 / 16 },
+  { id: '1184x864 (4:3)', ratioId: '4:3', gradio: 'Landscape · 4:3 (1152x864)', ratio: 4 / 3 },
+  { id: '864x1184 (3:4)', ratioId: '3:4', gradio: 'Portrait · 3:4 (864x1152)', ratio: 3 / 4 }
+];
+
+const findClosestAspectRatio = (width, height) => {
+  if (!width || !height || width <= 0 || height <= 0) {
+    return SUPPORTED_RATIO_CANDIDATES[0];
+  }
+  const actualRatio = width / height;
+  let best = SUPPORTED_RATIO_CANDIDATES[0];
+  let bestDiff = Infinity;
+  for (const candidate of SUPPORTED_RATIO_CANDIDATES) {
+    const diff = Math.abs(Math.log(actualRatio / candidate.ratio));
+    if (diff < bestDiff) {
+      bestDiff = diff;
+      best = candidate;
+    }
+  }
+  return best;
+};
+
+const getImageDimensionsFromBlob = (blob) =>
+  new Promise((resolve) => {
+    if (!blob) {
+      resolve(null);
+      return;
+    }
+    const url = URL.createObjectURL(blob);
+    const img = new Image();
+    img.onload = () => {
+      const dims = { width: img.naturalWidth || img.width, height: img.naturalHeight || img.height };
+      URL.revokeObjectURL(url);
+      resolve(dims);
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      resolve(null);
+    };
+    img.src = url;
+  });
+
+const fetchImageBlobSafe = async (imageUrl) => {
+  const baseUrl = (env.WORKER_URL || '').replace(/\/+$/, '');
+  const isR2Asset = typeof imageUrl === 'string' && imageUrl.includes('cdn.sumanai.r2.sumanonline.com');
+
+  if (isR2Asset) {
+    const proxyRes = await fetch(`${baseUrl}/api/r2-asset?url=${encodeURIComponent(imageUrl)}`);
+    if (!proxyRes.ok) {
+      throw new Error('Failed to load R2 asset via proxy.');
+    }
+    return await proxyRes.blob();
+  }
+
+  try {
+    const res = await fetch(imageUrl);
+    if (res.ok) {
+      return await res.blob();
+    }
+  } catch {
+    void 0;
+  }
+
+  if (typeof imageUrl === 'string' && imageUrl.startsWith('http')) {
+    const proxyRes = await fetch(`${baseUrl}/api/proxy-image?url=${encodeURIComponent(imageUrl)}`);
+    if (proxyRes.ok) {
+      return await proxyRes.blob();
+    }
+  }
+
+  throw new Error('Failed to load image.');
+};
 
 const INSPIRATION_PILLS = [
   { text: 'Cyberpunk samurai', prompt: 'A neon-lit cyberpunk samurai standing on a skyscraper rooftop in heavy rain with glowing katana' },
@@ -46,7 +123,8 @@ export const UncensoredImage = () => {
   const [prompt, setPrompt] = useState('A sleek futuristic android woman with glowing porcelain cybernetic lines and luminous amber eyes');
   const [sourceImage, setSourceImage] = useState(null);
   const [sourceFileName, setSourceFileName] = useState('');
-  const [selectedRatio, setSelectedRatio] = useState('1024x1024 (1:1)');
+  const [selectedRatio, setSelectedRatio] = useState('original');
+  const [detectedSourceRatio, setDetectedSourceRatio] = useState(null);
   const [steps, setSteps] = useState(28);
   const [inspirationsOpen, setInspirationsOpen] = useState(false);
   const [aspectRatioOpen, setAspectRatioOpen] = useState(true);
@@ -66,6 +144,9 @@ export const UncensoredImage = () => {
   const [recentGallery, setRecentGallery] = useState([]);
   const [isGalleryLoading, setIsGalleryLoading] = useState(true);
   const [recentExpanded, setRecentExpanded] = useState(false);
+  const [isRecentBlurred, setIsRecentBlurred] = useState(true);
+  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   useEffect(() => {
     let isMounted = true;
@@ -99,6 +180,33 @@ export const UncensoredImage = () => {
       isMounted = false;
     };
   }, [user?.uid]);
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!sourceImage) {
+      setDetectedSourceRatio(null);
+      return;
+    }
+
+    const detectRatio = async () => {
+      try {
+        const blob = await fetchImageBlobSafe(sourceImage);
+        const dims = await getImageDimensionsFromBlob(blob);
+        if (!cancelled && dims) {
+          setDetectedSourceRatio(findClosestAspectRatio(dims.width, dims.height));
+        }
+      } catch {
+        if (!cancelled) {
+          setDetectedSourceRatio(null);
+        }
+      }
+    };
+
+    detectRatio();
+    return () => {
+      cancelled = true;
+    };
+  }, [sourceImage]);
 
   const handleRandomSeed = () => {
     setSeed(Math.floor(Math.random() * 999999));
@@ -140,32 +248,13 @@ export const UncensoredImage = () => {
     }
 
     try {
-      const res = await fetch(generatedImageUrl);
-      if (res.ok) {
-        const blob = await res.blob();
-        const reader = new FileReader();
-        reader.onload = (e) => {
-          setSourceImage(e.target.result);
-        };
-        reader.readAsDataURL(blob);
-        return;
-      }
-    } catch {
-      void 0;
-    }
-
-    try {
-      const baseUrl = (env.WORKER_URL || '').replace(/\/+$/, '');
-      const proxyRes = await fetch(`${baseUrl}/api/r2-asset?url=${encodeURIComponent(generatedImageUrl)}`);
-      if (proxyRes.ok) {
-        const blob = await proxyRes.blob();
-        const reader = new FileReader();
-        reader.onload = (e) => {
-          setSourceImage(e.target.result);
-        };
-        reader.readAsDataURL(blob);
-        return;
-      }
+      const blob = await fetchImageBlobSafe(generatedImageUrl);
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        setSourceImage(e.target.result);
+      };
+      reader.readAsDataURL(blob);
+      return;
     } catch {
       void 0;
     }
@@ -226,8 +315,15 @@ export const UncensoredImage = () => {
         setSeed(activeSeed);
       }
 
+      let resolvedRatioId = selectedRatio;
       let mappedAspectRatio = 'Square · 1:1 (1024x1024)';
-      if (selectedRatio.includes('16:9')) {
+      if (selectedRatio === 'original') {
+        const fallbackCandidate = mode === 'edit' && detectedSourceRatio
+          ? detectedSourceRatio
+          : SUPPORTED_RATIO_CANDIDATES[0];
+        resolvedRatioId = fallbackCandidate.id;
+        mappedAspectRatio = fallbackCandidate.gradio;
+      } else if (selectedRatio.includes('16:9')) {
         mappedAspectRatio = 'Landscape · 16:9 (1344x768)';
       } else if (selectedRatio.includes('9:16')) {
         mappedAspectRatio = 'Portrait · 9:16 (768x1344)';
@@ -245,16 +341,17 @@ export const UncensoredImage = () => {
         let imageBlob = null;
         if (mode === 'edit' && sourceImage) {
           try {
-            const res = await fetch(sourceImage);
-            if (!res.ok) throw new Error('Direct fetch failed');
-            imageBlob = await res.blob();
-          } catch {
-            const baseUrl = (env.WORKER_URL || '').replace(/\/+$/, '');
-            const proxyRes = await fetch(`${baseUrl}/api/r2-asset?url=${encodeURIComponent(sourceImage)}`);
-            if (!proxyRes.ok) {
-              throw new Error('Failed to load source image for editing.');
+            imageBlob = await fetchImageBlobSafe(sourceImage);
+            if (selectedRatio === 'original') {
+              const dims = await getImageDimensionsFromBlob(imageBlob);
+              if (dims) {
+                const matched = findClosestAspectRatio(dims.width, dims.height);
+                resolvedRatioId = matched.id;
+                mappedAspectRatio = matched.gradio;
+              }
             }
-            imageBlob = await proxyRes.blob();
+          } catch {
+            throw new Error('Failed to load source image for editing.');
           }
         } else {
           const blankPngB64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
@@ -357,7 +454,7 @@ export const UncensoredImage = () => {
         const payload = {
           mode,
           prompt: prompt.trim(),
-          size: selectedRatio,
+          size: resolvedRatioId,
           steps: Number(steps),
           seed: Number(activeSeed),
           randomizeSeed,
@@ -451,6 +548,91 @@ export const UncensoredImage = () => {
   const handleClearCanvas = () => {
     setGeneratedImageUrl(null);
     setUsedSeed(null);
+  };
+
+  const handlePermanentDelete = async () => {
+    if (!generatedImageUrl || isDeleting) return;
+    setIsDeleting(true);
+    setErrorMessage('');
+
+    const targetUrl = generatedImageUrl;
+    const isServerAsset =
+      typeof targetUrl === 'string' &&
+      (targetUrl.includes('cdn.sumanai.r2.sumanonline.com/') ||
+        targetUrl.includes('/uncensored/') ||
+        targetUrl.includes('/generated-images/'));
+
+    try {
+      if (isServerAsset) {
+        const baseUrl = (env.WORKER_URL || '').replace(/\/+$/, '');
+        if (!baseUrl) {
+          throw new Error('Backend worker URL is not configured.');
+        }
+        const token = auth.currentUser ? await auth.currentUser.getIdToken() : '';
+        if (!token) {
+          throw new Error('Please sign in to permanently delete images from the server.');
+        }
+        const res = await fetch(`${baseUrl}/api/delete-image`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`
+          },
+          body: JSON.stringify({ url: targetUrl })
+        });
+        if (!res.ok) {
+          const errData = await res.json().catch(() => ({}));
+          throw new Error(errData.error || 'Failed to permanently delete image from server.');
+        }
+      }
+
+      const matchingItems = recentGallery.filter((item) => item?.url === targetUrl);
+      if (user?.uid) {
+        await Promise.all(
+          matchingItems
+            .filter((item) => item?.id)
+            .map((item) => firestoreService.deleteUserGeneration(user.uid, item.id))
+        );
+      }
+
+      setRecentGallery((prev) => prev.filter((item) => item?.url !== targetUrl));
+
+      try {
+        if (user?.uid) {
+          const genKey = `sumanai_generations_${user.uid}`;
+          const rawGens = localStorage.getItem(genKey);
+          if (rawGens) {
+            const genList = JSON.parse(rawGens);
+            if (Array.isArray(genList)) {
+              const updatedGens = genList.filter((item) => item?.url !== targetUrl);
+              localStorage.setItem(genKey, JSON.stringify(updatedGens));
+            }
+          }
+        }
+        const userFilesKey = user?.uid ? `sumanai_files_${user.uid}` : 'sumanai_uploaded_files';
+        const raw = localStorage.getItem(userFilesKey);
+        if (raw) {
+          const list = JSON.parse(raw);
+          if (Array.isArray(list)) {
+            const updated = list.filter((item) => item?.url !== targetUrl);
+            localStorage.setItem(userFilesKey, JSON.stringify(updated));
+            window.dispatchEvent(new Event('sumanai_files_updated'));
+          }
+        }
+      } catch {
+        void 0;
+      }
+
+      setGeneratedImageUrl(null);
+      setUsedSeed(null);
+      setLightboxOpen(false);
+      setDeleteConfirmOpen(false);
+    } catch (err) {
+      setErrorMessage(err.message || 'Failed to permanently delete image.');
+      setDeleteConfirmOpen(false);
+    } finally {
+      setIsDeleting(false);
+    }
   };
 
   return (
@@ -685,7 +867,9 @@ export const UncensoredImage = () => {
                 </span>
                 {!aspectRatioOpen && (
                   <span className="collapsible-selected-summary">
-                    {ASPECT_RATIOS.find((r) => r.id === selectedRatio)?.ratioId || '1:1'}
+                    {selectedRatio === 'original' && mode === 'edit' && detectedSourceRatio
+                      ? `Original (${detectedSourceRatio.ratioId})`
+                      : (ASPECT_RATIOS.find((r) => r.id === selectedRatio)?.ratioId || 'Original')}
                   </span>
                 )}
               </div>
@@ -710,8 +894,16 @@ export const UncensoredImage = () => {
                         <div className="ratio-labels">
                           <span className="ratio-title">{item.ratioId}</span>
                           <span className="ratio-sub">
-                            <span className="desktop-ratio-label">{item.label}</span>
-                            <span className="mobile-ratio-label">{item.mobileLabel || item.label}</span>
+                            <span className="desktop-ratio-label">
+                              {item.id === 'original' && mode === 'edit' && detectedSourceRatio
+                                ? `Auto (${detectedSourceRatio.ratioId})`
+                                : item.label}
+                            </span>
+                            <span className="mobile-ratio-label">
+                              {item.id === 'original' && mode === 'edit' && detectedSourceRatio
+                                ? `Auto (${detectedSourceRatio.ratioId})`
+                                : (item.mobileLabel || item.label)}
+                            </span>
                           </span>
                         </div>
                       </div>
@@ -875,10 +1067,21 @@ export const UncensoredImage = () => {
               <div className="output-actions-cluster desktop-only-actions">
                 <button
                   type="button"
+                  className="output-action-icon-btn danger"
+                  onClick={() => generatedImageUrl && setDeleteConfirmOpen(true)}
+                  disabled={!generatedImageUrl || isGenerating || isDeleting}
+                  title="Permanently Delete from Server"
+                  aria-label="Permanently delete image from server"
+                >
+                  <Trash2 size={15} />
+                </button>
+                <button
+                  type="button"
                   className="output-action-icon-btn"
                   onClick={() => generatedImageUrl && downloadImage(generatedImageUrl, `Qwen_${Date.now()}.png`)}
                   disabled={!generatedImageUrl || isGenerating}
                   title="Download Image"
+                  aria-label="Download image"
                 >
                   <Download size={15} />
                 </button>
@@ -888,6 +1091,7 @@ export const UncensoredImage = () => {
                   onClick={() => generatedImageUrl && setLightboxOpen(true)}
                   disabled={!generatedImageUrl || isGenerating}
                   title="Fullscreen Preview"
+                  aria-label="Fullscreen preview"
                 >
                   <Maximize2 size={15} />
                 </button>
@@ -897,8 +1101,9 @@ export const UncensoredImage = () => {
                   onClick={handleClearCanvas}
                   disabled={!generatedImageUrl || isGenerating}
                   title="Clear Output"
+                  aria-label="Clear output"
                 >
-                  <Trash2 size={15} />
+                  <Eraser size={15} />
                 </button>
               </div>
               <div className="output-actions-mobile">
@@ -1023,17 +1228,32 @@ export const UncensoredImage = () => {
                 <Clock size={15} className="recent-clock-icon" />
                 <span className="recent-title-text">Recent Generations</span>
               </div>
-              {recentGallery.length > 8 && (
-                <button
-                  type="button"
-                  className="view-library-btn"
-                  onClick={() => setRecentExpanded((prev) => !prev)}
-                  aria-expanded={recentExpanded}
-                >
-                  <span>{recentExpanded ? 'Collapse' : `Expand All (${recentGallery.length})`}</span>
-                  {recentExpanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-                </button>
-              )}
+              <div className="recent-header-actions">
+                {recentGallery.length > 0 && (
+                  <button
+                    type="button"
+                    className={`recent-blur-toggle-btn${isRecentBlurred ? ' is-blurred' : ''}`}
+                    onClick={() => setIsRecentBlurred((prev) => !prev)}
+                    aria-pressed={!isRecentBlurred}
+                    aria-label={isRecentBlurred ? 'Unblur all recent generation previews' : 'Blur all recent generation previews'}
+                    title={isRecentBlurred ? 'Unblur all previews' : 'Blur all previews'}
+                  >
+                    {isRecentBlurred ? <Eye size={14} /> : <EyeOff size={14} />}
+                    <span>{isRecentBlurred ? 'Unblur' : 'Blur'}</span>
+                  </button>
+                )}
+                {recentGallery.length > 8 && (
+                  <button
+                    type="button"
+                    className="view-library-btn"
+                    onClick={() => setRecentExpanded((prev) => !prev)}
+                    aria-expanded={recentExpanded}
+                  >
+                    <span>{recentExpanded ? 'Collapse' : `Expand All (${recentGallery.length})`}</span>
+                    {recentExpanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                  </button>
+                )}
+              </div>
             </div>
 
             {isGalleryLoading ? (
@@ -1049,14 +1269,19 @@ export const UncensoredImage = () => {
                 {(recentExpanded ? recentGallery : recentGallery.slice(0, 8)).map((item, idx) => (
                   <div
                     key={item.id || idx}
-                    className="recent-thumb-item"
+                    className={`recent-thumb-item${isRecentBlurred ? ' is-blurred' : ''}`}
                     onClick={() => {
                       setGeneratedImageUrl(item.url);
                       if (item.prompt) setPrompt(item.prompt);
                     }}
-                    title={item.prompt || 'View generated image'}
+                    title={isRecentBlurred ? 'Click to view generated image' : (item.prompt || 'View generated image')}
                   >
-                    <img src={item.url} alt={item.prompt || 'Thumbnail'} className="recent-thumb-img" />
+                    <img
+                      src={item.url}
+                      alt={item.prompt || 'Thumbnail'}
+                      className={`recent-thumb-img${isRecentBlurred ? ' is-blurred' : ''}`}
+                      draggable={false}
+                    />
                   </div>
                 ))}
               </div>
@@ -1074,6 +1299,49 @@ export const UncensoredImage = () => {
           </div>
         </div>
       </div>
+
+      {deleteConfirmOpen && (
+        <div
+          className="uncensored-confirm-overlay"
+          onClick={() => !isDeleting && setDeleteConfirmOpen(false)}
+        >
+          <div
+            className="uncensored-confirm-card"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="uncensored-delete-title"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="uncensored-confirm-icon">
+              <Trash2 size={20} />
+            </div>
+            <h3 id="uncensored-delete-title" className="uncensored-confirm-title">
+              Permanently Delete Image?
+            </h3>
+            <p className="uncensored-confirm-text">
+              This will permanently delete the image from cloud storage and remove it from your recent generations. This action cannot be undone.
+            </p>
+            <div className="uncensored-confirm-actions">
+              <button
+                type="button"
+                className="uncensored-confirm-cancel"
+                onClick={() => setDeleteConfirmOpen(false)}
+                disabled={isDeleting}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="uncensored-confirm-delete"
+                onClick={handlePermanentDelete}
+                disabled={isDeleting}
+              >
+                {isDeleting ? 'Deleting...' : 'Delete Permanently'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {lightboxOpen && generatedImageUrl && (
         <div className="uncensored-lightbox-overlay" onClick={() => setLightboxOpen(false)}>
