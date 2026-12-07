@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { X, ArrowLeft, Check, Play, VolumeX } from 'lucide-react';
 import { AI_VOICE_GROUPS, DEFAULT_VOICE_ID, ALL_VOICES, getVoiceById, getVoiceCategory } from '../constants/voices';
 import { ttsService } from '../services/ttsService';
@@ -15,6 +15,8 @@ const VoiceSelectionModal = ({ onClose, onVoiceSelected }) => {
 
   const [activeCategory, setActiveCategory] = useState('all');
   const [previewingVoiceId, setPreviewingVoiceId] = useState(null);
+  const didAuditionRef = useRef(false);
+  const previewingVoiceIdRef = useRef(null);
 
   const categories = [
     { id: 'all', label: 'All Voices', count: ALL_VOICES.length },
@@ -31,17 +33,10 @@ const VoiceSelectionModal = ({ onClose, onVoiceSelected }) => {
 
   const handleSelectVoice = (voiceId) => {
     setSelectedVoiceId(voiceId);
-    try {
-      localStorage.setItem('sumanai_selected_voice_id', voiceId);
-    } catch {
-      void 0;
-    }
-    if (previewingVoiceId) {
+    if (previewingVoiceIdRef.current) {
       ttsService.stop();
+      previewingVoiceIdRef.current = null;
       setPreviewingVoiceId(null);
-    }
-    if (onVoiceSelected) {
-      onVoiceSelected(voiceId);
     }
   };
 
@@ -49,44 +44,91 @@ const VoiceSelectionModal = ({ onClose, onVoiceSelected }) => {
     e.stopPropagation();
     if (previewingVoiceId === voice.id) {
       ttsService.stop();
+      previewingVoiceIdRef.current = null;
       setPreviewingVoiceId(null);
       return;
     }
 
     ttsService.stop();
+    didAuditionRef.current = true;
     const sampleText = `Hello! I am ${voice.name}. I will be your AI voice assistant.`;
+    previewingVoiceIdRef.current = voice.id;
     setPreviewingVoiceId(voice.id);
     ttsService.speak(sampleText, {
       referenceId: voice.id,
-      onStart: () => setPreviewingVoiceId(voice.id),
-      onEnd: () => setPreviewingVoiceId(null),
-      onError: () => setPreviewingVoiceId(null)
+      onStart: () => {
+        previewingVoiceIdRef.current = voice.id;
+        setPreviewingVoiceId(voice.id);
+      },
+      onEnd: () => {
+        previewingVoiceIdRef.current = null;
+        setPreviewingVoiceId(null);
+      },
+      onError: () => {
+        previewingVoiceIdRef.current = null;
+        setPreviewingVoiceId(null);
+      }
     });
   };
+
+  const handleCancel = useCallback(() => {
+    if (previewingVoiceIdRef.current) {
+      ttsService.stop();
+      previewingVoiceIdRef.current = null;
+      setPreviewingVoiceId(null);
+    }
+    onClose({ confirmed: false, didAudition: didAuditionRef.current });
+  }, [onClose]);
+
+  const handleDone = useCallback(() => {
+    if (previewingVoiceIdRef.current) {
+      ttsService.stop();
+      previewingVoiceIdRef.current = null;
+      setPreviewingVoiceId(null);
+    }
+    try {
+      localStorage.setItem('sumanai_selected_voice_id', selectedVoiceId);
+    } catch {
+      void 0;
+    }
+    if (onVoiceSelected) {
+      onVoiceSelected(selectedVoiceId);
+    }
+    onClose({ confirmed: true, voiceId: selectedVoiceId, didAudition: didAuditionRef.current });
+  }, [onClose, onVoiceSelected, selectedVoiceId]);
+
+  const handleCancelRef = useRef(handleCancel);
+
+  useEffect(() => {
+    handleCancelRef.current = handleCancel;
+  }, [handleCancel]);
 
   useEffect(() => {
     const handleKeyDown = (e) => {
       if (e.key === 'Escape') {
-        onClose();
+        handleCancelRef.current();
       }
     };
     document.addEventListener('keydown', handleKeyDown);
     return () => {
       document.removeEventListener('keydown', handleKeyDown);
-      ttsService.stop();
+      if (previewingVoiceIdRef.current) {
+        ttsService.stop();
+        previewingVoiceIdRef.current = null;
+      }
     };
-  }, [onClose]);
+  }, []);
 
   const currentVoice = getVoiceById(selectedVoiceId);
 
   return (
-    <div className="voice-modal-overlay" onClick={onClose} role="dialog" aria-modal="true">
+    <div className="voice-modal-overlay" onClick={handleCancel} role="dialog" aria-modal="true">
       <div className="voice-modal-container" onClick={(e) => e.stopPropagation()}>
         <div className="voice-modal-mobile-header">
           <button
             type="button"
             className="voice-modal-back-btn"
-            onClick={onClose}
+            onClick={handleCancel}
             aria-label="Go back"
           >
             <ArrowLeft size={20} />
@@ -95,7 +137,7 @@ const VoiceSelectionModal = ({ onClose, onVoiceSelected }) => {
           <button
             type="button"
             className="voice-modal-close-circle"
-            onClick={onClose}
+            onClick={handleCancel}
             aria-label="Close"
           >
             <X size={18} />
@@ -112,7 +154,7 @@ const VoiceSelectionModal = ({ onClose, onVoiceSelected }) => {
           <button
             type="button"
             className="voice-modal-close-btn"
-            onClick={onClose}
+            onClick={handleCancel}
             aria-label="Close modal"
           >
             <X size={18} />
@@ -198,7 +240,7 @@ const VoiceSelectionModal = ({ onClose, onVoiceSelected }) => {
           <button
             type="button"
             className="voice-modal-done-btn"
-            onClick={onClose}
+            onClick={handleDone}
           >
             Done
           </button>

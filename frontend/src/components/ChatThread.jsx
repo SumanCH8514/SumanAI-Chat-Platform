@@ -16,7 +16,9 @@ import {
   Pencil,
   MoreHorizontal,
   ArrowDown,
-  ArrowUp
+  ArrowUp,
+  Play,
+  Pause
 } from 'lucide-react';
 import ReactMarkdown, { defaultUrlTransform } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
@@ -101,6 +103,7 @@ const ChatThread = () => {
   const prevMessageCountRef = useRef(0);
   const scrollRafRef = useRef(null);
   const lastScrollTopRef = useRef(0);
+  const pausedTTSRef = useRef(null);
   const editTextareaRef = useRef(null);
   const lastSpeakClickRef = useRef(0);
   const [copiedIdx, setCopiedIdx] = useState(null);
@@ -117,6 +120,7 @@ const ChatThread = () => {
   const [isVoiceModalOpen, setIsVoiceModalOpen] = useState(false);
   const [showScrollBottomBtn, setShowScrollBottomBtn] = useState(false);
   const [showScrollTopBtn, setShowScrollTopBtn] = useState(false);
+  const [ttsState, setTtsState] = useState(() => ttsService.getState());
   const [activeVoiceId, setActiveVoiceId] = useState(() => {
     try {
       return localStorage.getItem('sumanai_selected_voice_id') || DEFAULT_VOICE_ID;
@@ -197,7 +201,18 @@ const ChatThread = () => {
   }, [activeChat?.messages]);
 
   useEffect(() => {
+    const unsubscribe = ttsService.subscribe((data) => {
+      if (data?.state) {
+        setTtsState(data.state);
+        if (data.state === 'idle' || data.state === 'error') {
+          setSpeakingIdx(null);
+          setLoadingTTSIdx(null);
+          pausedTTSRef.current = null;
+        }
+      }
+    });
     return () => {
+      unsubscribe();
       if (scrollRafRef.current) {
         cancelAnimationFrame(scrollRafRef.current);
       }
@@ -324,21 +339,8 @@ const ChatThread = () => {
     }
   };
 
-  const handleToggleSpeakMessage = (idx, text) => {
-    const now = Date.now();
-    if (now - lastSpeakClickRef.current < 650) return;
-    lastSpeakClickRef.current = now;
-
-    if (speakingIdx === idx) {
-      ttsService.stop();
-      setSpeakingIdx(null);
-      setLoadingTTSIdx(null);
-      return;
-    }
-
-    if (loadingTTSIdx === idx) {
-      return;
-    }
+  const startSpeakingMessage = (idx, text, overrideVoiceId = null) => {
+    if (!text) return;
 
     ttsService.stop();
     setSpeakingIdx(null);
@@ -350,7 +352,7 @@ const ChatThread = () => {
       .replace(/[#*`_~>]/g, '')
       .trim();
 
-    ttsService.speak(cleanText || text, {
+    const speakOptions = {
       onLoading: (isLoading) => {
         if (!isLoading) {
           setLoadingTTSIdx(prev => (prev === idx ? null : prev));
@@ -368,7 +370,47 @@ const ChatThread = () => {
         setLoadingTTSIdx(null);
         setSpeakingIdx(prev => (prev === idx ? null : prev));
       }
-    });
+    };
+
+    if (overrideVoiceId) {
+      speakOptions.referenceId = overrideVoiceId;
+    }
+
+    ttsService.speak(cleanText || text, speakOptions);
+  };
+
+  const handleToggleSpeakMessage = (idx, text) => {
+    const now = Date.now();
+    if (now - lastSpeakClickRef.current < 650) return;
+    lastSpeakClickRef.current = now;
+
+    if (speakingIdx === idx || loadingTTSIdx === idx) {
+      ttsService.stop();
+      setSpeakingIdx(null);
+      setLoadingTTSIdx(null);
+      return;
+    }
+
+    startSpeakingMessage(idx, text);
+  };
+
+  const handleOpenVoiceModal = () => {
+    const activeTtsIdx = speakingIdx !== null ? speakingIdx : loadingTTSIdx;
+    if (activeTtsIdx !== null) {
+      const targetMsg = activeChat?.messages?.[activeTtsIdx];
+      if (targetMsg?.content) {
+        pausedTTSRef.current = {
+          idx: activeTtsIdx,
+          text: targetMsg.content,
+          voiceId: activeVoiceId
+        };
+      } else {
+        pausedTTSRef.current = null;
+      }
+    } else {
+      pausedTTSRef.current = null;
+    }
+    setIsVoiceModalOpen(true);
   };
 
   const handleToggleFeedback = (idx, type) => {
@@ -403,6 +445,39 @@ const ChatThread = () => {
       el.scrollTo({ top: 0, behavior: 'smooth' });
     }
   };
+
+  const handleFloatingTtsToggle = () => {
+    if (ttsState === 'playing' || ttsState === 'buffering') {
+      ttsService.pause();
+    } else if (ttsState === 'paused') {
+      ttsService.resume();
+    } else if (ttsState === 'generating_first_chunk' || loadingTTSIdx !== null) {
+      ttsService.stop();
+      setSpeakingIdx(null);
+      setLoadingTTSIdx(null);
+    }
+  };
+
+  const handleFloatingTtsStop = (e) => {
+    e.stopPropagation();
+    ttsService.stop();
+    setSpeakingIdx(null);
+    setLoadingTTSIdx(null);
+  };
+
+  const isFloatingTtsVisible = Boolean(
+    !isVoiceModalOpen &&
+    (speakingIdx !== null ||
+      loadingTTSIdx !== null ||
+      ttsState === 'playing' ||
+      ttsState === 'paused' ||
+      ttsState === 'buffering' ||
+      ttsState === 'generating_first_chunk')
+  );
+
+  const isTtsPlaying = ttsState === 'playing' || ttsState === 'buffering';
+  const isTtsPaused = ttsState === 'paused';
+  const isTtsLoading = !isTtsPlaying && !isTtsPaused && (ttsState === 'generating_first_chunk' || loadingTTSIdx !== null);
 
   if (!activeChat || activeChat.messages.length === 0) return null;
 
@@ -718,8 +793,8 @@ const ChatThread = () => {
                         type="button"
                         className={`msg-action-btn ${speakingIdx === idx ? 'active speaking' : ''} ${loadingTTSIdx === idx ? 'active loading-audio' : ''}`}
                         onClick={() => handleToggleSpeakMessage(idx, msg.content)}
-                        title={speakingIdx === idx ? 'Stop listening' : loadingTTSIdx === idx ? 'Synthesizing voice...' : 'Read aloud'}
-                        aria-label="Read aloud"
+                        title={speakingIdx === idx ? 'Stop audio' : loadingTTSIdx === idx ? 'Cancel audio synthesis' : 'Read aloud'}
+                        aria-label={speakingIdx === idx ? 'Stop audio' : loadingTTSIdx === idx ? 'Cancel audio synthesis' : 'Read aloud'}
                       >
                         {speakingIdx === idx ? (
                           <VolumeX size={15} />
@@ -730,10 +805,22 @@ const ChatThread = () => {
                         )}
                       </button>
 
+                      {speakingIdx === idx && (
+                        <button
+                          type="button"
+                          className={`msg-action-btn active ${isTtsPaused ? '' : 'speaking'}`}
+                          onClick={handleFloatingTtsToggle}
+                          title={isTtsPaused ? 'Resume audio' : 'Pause audio'}
+                          aria-label={isTtsPaused ? 'Resume audio' : 'Pause audio'}
+                        >
+                          {isTtsPaused ? <Play size={14} fill="currentColor" /> : <Pause size={14} fill="currentColor" />}
+                        </button>
+                      )}
+
                       <button
                         type="button"
                         className="msg-action-btn"
-                        onClick={() => setIsVoiceModalOpen(true)}
+                        onClick={handleOpenVoiceModal}
                         title={`Voice model (${currentVoice.name})`}
                         aria-label={`Select AI voice model. Currently using ${currentVoice.name}`}
                       >
@@ -821,15 +908,51 @@ const ChatThread = () => {
       >
         <ArrowDown size={18} strokeWidth={2.2} className="scroll-to-bottom-icon" />
       </button>
+      <div className={`floating-tts-wrapper ${isFloatingTtsVisible ? 'visible' : ''}`}>
+        <button
+          type="button"
+          className={`floating-tts-btn ${isTtsPlaying ? 'playing' : ''} ${isTtsPaused ? 'paused' : ''} ${isTtsLoading ? 'loading' : ''}`}
+          onClick={handleFloatingTtsToggle}
+          title={isTtsPaused ? 'Resume audio' : isTtsPlaying ? 'Pause audio' : 'Stop synthesizing'}
+          aria-label={isTtsPaused ? 'Resume audio' : isTtsPlaying ? 'Pause audio' : 'Stop synthesizing'}
+          tabIndex={isFloatingTtsVisible ? 0 : -1}
+        >
+          {isTtsPlaying && <span className="floating-tts-pulse-ring" aria-hidden="true" />}
+          {isTtsLoading ? (
+            <Loader2 size={18} className="tts-spinner" />
+          ) : isTtsPaused ? (
+            <Play size={17} fill="currentColor" className="floating-tts-play-icon" />
+          ) : (
+            <Pause size={17} fill="currentColor" className="floating-tts-pause-icon" />
+          )}
+        </button>
+        <button
+          type="button"
+          className="floating-tts-stop-badge"
+          onClick={handleFloatingTtsStop}
+          title="Stop audio"
+          aria-label="Stop audio"
+          tabIndex={isFloatingTtsVisible ? 0 : -1}
+        >
+          <VolumeX size={13} strokeWidth={2.2} />
+        </button>
+      </div>
       {isVoiceModalOpen && (
         <VoiceSelectionModal
-          onClose={() => {
+          onClose={(result) => {
             setIsVoiceModalOpen(false);
-            try {
-              const updated = localStorage.getItem('sumanai_selected_voice_id') || DEFAULT_VOICE_ID;
-              setActiveVoiceId(updated);
-            } catch {
-              void 0;
+            const paused = pausedTTSRef.current;
+            pausedTTSRef.current = null;
+
+            if (result?.confirmed) {
+              const updatedVoiceId = result.voiceId || activeVoiceId;
+              setActiveVoiceId(updatedVoiceId);
+              if (paused && (updatedVoiceId !== paused.voiceId || result.didAudition)) {
+                startSpeakingMessage(paused.idx, paused.text, updatedVoiceId);
+              }
+            } else if (paused && result?.didAudition) {
+              setSpeakingIdx(null);
+              setLoadingTTSIdx(null);
             }
           }}
           onVoiceSelected={(newId) => setActiveVoiceId(newId)}
