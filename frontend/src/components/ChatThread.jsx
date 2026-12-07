@@ -14,7 +14,9 @@ import {
   Loader2,
   Speech,
   Pencil,
-  MoreHorizontal
+  MoreHorizontal,
+  ArrowDown,
+  ArrowUp
 } from 'lucide-react';
 import ReactMarkdown, { defaultUrlTransform } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
@@ -98,6 +100,7 @@ const ChatThread = () => {
   const shouldAutoScrollRef = useRef(true);
   const prevMessageCountRef = useRef(0);
   const scrollRafRef = useRef(null);
+  const lastScrollTopRef = useRef(0);
   const editTextareaRef = useRef(null);
   const lastSpeakClickRef = useRef(0);
   const [copiedIdx, setCopiedIdx] = useState(null);
@@ -112,6 +115,8 @@ const ChatThread = () => {
   const [loadingTTSIdx, setLoadingTTSIdx] = useState(null);
   const [feedbackMap, setFeedbackMap] = useState({});
   const [isVoiceModalOpen, setIsVoiceModalOpen] = useState(false);
+  const [showScrollBottomBtn, setShowScrollBottomBtn] = useState(false);
+  const [showScrollTopBtn, setShowScrollTopBtn] = useState(false);
   const [activeVoiceId, setActiveVoiceId] = useState(() => {
     try {
       return localStorage.getItem('sumanai_selected_voice_id') || DEFAULT_VOICE_ID;
@@ -129,8 +134,21 @@ const ChatThread = () => {
   const handleScroll = () => {
     const el = chatThreadRef.current;
     if (!el) return;
-    const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
+    const currentScrollTop = el.scrollTop;
+    const prevScrollTop = lastScrollTopRef.current;
+    const distanceFromBottom = el.scrollHeight - currentScrollTop - el.clientHeight;
     shouldAutoScrollRef.current = distanceFromBottom <= 80;
+    setShowScrollBottomBtn(distanceFromBottom > 140);
+
+    if (currentScrollTop <= 100) {
+      setShowScrollTopBtn(false);
+    } else if (currentScrollTop < prevScrollTop - 4 && currentScrollTop > 140) {
+      setShowScrollTopBtn(true);
+    } else if (currentScrollTop > prevScrollTop + 12) {
+      setShowScrollTopBtn(false);
+    }
+
+    lastScrollTopRef.current = currentScrollTop;
   };
 
   const scrollToBottom = (instant = true) => {
@@ -155,6 +173,9 @@ const ChatThread = () => {
   useEffect(() => {
     shouldAutoScrollRef.current = true;
     prevMessageCountRef.current = 0;
+    lastScrollTopRef.current = 0;
+    setShowScrollBottomBtn(false);
+    setShowScrollTopBtn(false);
     scrollToBottom(true);
   }, [activeChatId]);
 
@@ -362,6 +383,25 @@ const ChatThread = () => {
     ttsService.stop();
     setSpeakingIdx(null);
     useChatStore.getState().regenerateFromMessage(activeChatId, idx);
+  };
+
+  const handleScrollToBottomClick = () => {
+    shouldAutoScrollRef.current = true;
+    setShowScrollBottomBtn(false);
+    scrollToBottom(false);
+  };
+
+  const handleScrollToTopClick = () => {
+    shouldAutoScrollRef.current = false;
+    setShowScrollTopBtn(false);
+    if (scrollRafRef.current) {
+      cancelAnimationFrame(scrollRafRef.current);
+      scrollRafRef.current = null;
+    }
+    const el = chatThreadRef.current;
+    if (el) {
+      el.scrollTo({ top: 0, behavior: 'smooth' });
+    }
   };
 
   if (!activeChat || activeChat.messages.length === 0) return null;
@@ -761,6 +801,26 @@ const ChatThread = () => {
       })}
       <div className="chat-bottom-spacer" />
       <div ref={messagesEndRef} />
+      <button
+        type="button"
+        className={`scroll-to-top-btn ${showScrollTopBtn ? 'visible' : ''}`}
+        onClick={handleScrollToTopClick}
+        title="Scroll to top"
+        aria-label="Scroll to top"
+        tabIndex={showScrollTopBtn ? 0 : -1}
+      >
+        <ArrowUp size={18} strokeWidth={2.2} className="scroll-to-top-icon" />
+      </button>
+      <button
+        type="button"
+        className={`scroll-to-bottom-btn ${showScrollBottomBtn ? 'visible' : ''}`}
+        onClick={handleScrollToBottomClick}
+        title="Scroll to bottom"
+        aria-label="Scroll to bottom"
+        tabIndex={showScrollBottomBtn ? 0 : -1}
+      >
+        <ArrowDown size={18} strokeWidth={2.2} className="scroll-to-bottom-icon" />
+      </button>
       {isVoiceModalOpen && (
         <VoiceSelectionModal
           onClose={() => {
