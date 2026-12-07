@@ -42,7 +42,6 @@ const DEFAULT_GOVERNANCE = {
         'qwen/qwen3.8-27b',
         'canopylabs/orpheus-v1-english',
         '@cf/meta/llama-3.3-70b-instruct-fp8-fast',
-        '@cf/deepseek-ai/deepseek-v4.1-flash-1017',
         '@cf/google/gemma-4-26b-a4b-it',
         '@cf/qwen/qwen2.5-72b-instruct',
         '@cf/meta/llama-3.1-8b-instruct',
@@ -74,7 +73,6 @@ const DEFAULT_GOVERNANCE = {
         'qwen/qwen3.8-27b',
         'canopylabs/orpheus-v1-english',
         '@cf/meta/llama-3.3-70b-instruct-fp8-fast',
-        '@cf/deepseek-ai/deepseek-v4.1-flash-1017',
         '@cf/google/gemma-4-26b-a4b-it',
         '@cf/qwen/qwen2.5-72b-instruct',
         '@cf/meta/llama-3.1-8b-instruct',
@@ -86,7 +84,6 @@ const DEFAULT_GOVERNANCE = {
       ],
       premiumModelIds: [
         '@cf/meta/llama-3.3-70b-instruct-fp8-fast',
-        '@cf/deepseek-ai/deepseek-v4.1-flash-1017',
         '@cf/google/gemma-4-26b-a4b-it',
         '@cf/qwen/qwen2.5-72b-instruct',
         '@cf/meta/llama-3.1-8b-instruct',

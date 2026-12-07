@@ -10,7 +10,6 @@ export const MODEL_METADATA = [
   { id: 'qwen/qwen3.8-27b', name: 'Qwen 3.8 27B', badge: 'Vision & Code' },
   { id: 'canopylabs/orpheus-v1-english', name: 'Orpheus English', badge: 'Dialogue' },
   { id: '@cf/meta/llama-3.3-70b-instruct-fp8-fast', name: 'Llama 3.3 70B (Fast)', badge: 'Fast 70B' },
-  { id: '@cf/deepseek-ai/deepseek-v4.1-flash-1017', name: 'DeepSeek V4.1 Flash', badge: 'Frontier Reasoning' },
   { id: '@cf/google/gemma-4-26b-a4b-it', name: 'Gemma 4 26B (CF)', badge: 'Fast Compact' },
   { id: '@cf/qwen/qwen2.5-72b-instruct', name: 'Qwen 2.5 72B', badge: 'Coding & Analysis' },
   { id: '@cf/meta/llama-3.1-8b-instruct', name: 'Llama 3.1 8B (Turbo)', badge: 'Instant Speed' },

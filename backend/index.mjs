@@ -1726,7 +1726,6 @@ export default {
 
       const cloudflareSupportedModels = new Set([
         '@cf/meta/llama-3.3-70b-instruct-fp8-fast',
-        '@cf/deepseek-ai/deepseek-v4.1-flash-1017',
         '@cf/google/gemma-4-26b-a4b-it',
         '@cf/qwen/qwen2.5-72b-instruct',
         '@cf/meta/llama-3.1-8b-instruct',
@@ -1750,7 +1749,8 @@ export default {
         'z-ai/glm-5.3-flash': 'nvidia/llama-3.1-nemotron-70b-instruct',
         'moonshotai/kimi-k3': 'meta/llama-3.3-70b-instruct',
         '@cf/meta/llama-3.1-8b-instruct-fp8': '@cf/google/gemma-4-26b-a4b-it',
-        '@cf/deepseek-ai/deepseek-r1-distill-qwen-32b': '@cf/deepseek-ai/deepseek-v4.1-flash-1017',
+        '@cf/deepseek-ai/deepseek-r1-distill-qwen-32b': 'openai/gpt-oss-120b',
+        '@cf/deepseek-ai/deepseek-v4.1-flash-1017': 'openai/gpt-oss-120b',
         '@cf/qwen/qwen2.5-72b-instruct': 'qwen/qwen3.8-27b',
         'meta/llama-3.2-11b-vision-instruct': '@cf/meta/llama-3.2-11b-vision-instruct',
         'llama-3.2-11b-vision-preview': '@cf/meta/llama-3.2-11b-vision-instruct',
@@ -2430,11 +2430,30 @@ export default {
                 throw agreeErr;
               }
             }
-          } else if (errMsg.includes('4006') || errMsg.includes('5007') || errMsg.includes('5028') || errMsg.includes('neurons') || errMsg.includes('allocation') || errMsg.includes('quota') || errMsg.includes('deprecated') || errMsg.includes('No such model')) {
+          } else if (
+            errMsg.includes('4006') ||
+            errMsg.includes('5007') ||
+            errMsg.includes('5028') ||
+            errMsg.includes('5035') ||
+            errMsg.includes('3036') ||
+            errMsg.includes('Workers Free plan') ||
+            errMsg.includes('Workers Paid plan') ||
+            errMsg.includes('neurons') ||
+            errMsg.includes('allocation') ||
+            errMsg.includes('quota') ||
+            errMsg.includes('deprecated') ||
+            errMsg.includes('No such model')
+          ) {
             if (env.GROQ_API_KEY) {
               provider = 'groq';
-              targetModel = targetModel.includes('70b') ? 'openai/gpt-oss-120b' : 'qwen/qwen3.8-27b';
+              targetModel = (targetModel.includes('70b') || targetModel.includes('deepseek'))
+                ? 'openai/gpt-oss-120b'
+                : 'qwen/qwen3.8-27b';
               API_KEY = env.GROQ_API_KEY;
+            } else if (env.NVIDIA_API_KEY) {
+              provider = 'nvidia';
+              targetModel = 'nvidia/llama-3.1-nemotron-70b-instruct';
+              API_KEY = env.NVIDIA_API_KEY;
             } else {
               throw runErr;
             }
