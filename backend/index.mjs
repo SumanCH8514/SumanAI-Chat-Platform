@@ -1443,6 +1443,175 @@ export default {
         }
       }
 
+      const autocorrectTranscript = async (rawText) => {
+        const clean = typeof rawText === "string" ? rawText.trim() : "";
+        if (!clean || clean.length < 3) return clean;
+
+        const systemInstruction =
+          "You are a speech-to-text post-processor. Fix ONLY obvious speech recognition mishearings, phonetic errors (for example: 'having face' -> 'Hugging Face', 'tea resources' -> 'free resources', 'get hub' -> 'GitHub', 'pie thon' -> 'Python'), and basic punctuation/capitalization based on context. Do NOT answer the question, do NOT add new information, and do NOT rephrase valid words. Output ONLY the corrected transcript.";
+
+        let corrected = "";
+
+        if (env.AI) {
+          try {
+            const cfCorr = await env.AI.run("@cf/meta/llama-3.1-8b-instruct", {
+              messages: [
+                { role: "system", content: systemInstruction },
+                { role: "user", content: clean }
+              ],
+              max_tokens: 256,
+              temperature: 0.1
+            });
+            corrected = typeof cfCorr?.response === "string" ? cfCorr.response.trim() : "";
+          } catch {
+            void 0;
+          }
+        }
+
+        if (!corrected && env.GROQ_API_KEY) {
+          try {
+            const groqCorrRes = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                "Authorization": `Bearer ${env.GROQ_API_KEY}`
+              },
+              body: JSON.stringify({
+                model: "openai/gpt-oss-20b",
+                messages: [
+                  { role: "system", content: systemInstruction },
+                  { role: "user", content: clean }
+                ],
+                max_tokens: 256,
+                temperature: 0.1
+              })
+            });
+            if (groqCorrRes.ok) {
+              const groqCorrData = await groqCorrRes.json();
+              corrected = groqCorrData?.choices?.[0]?.message?.content?.trim() || "";
+            }
+          } catch {
+            void 0;
+          }
+        }
+
+        if (!corrected) return clean;
+        const stripped = corrected.replace(/^["']|["']$/g, "").trim();
+        if (!stripped || stripped.length > clean.length * 2 + 25) return clean;
+        return stripped;
+      };
+
+      if (url.pathname === "/api/correct-transcript" && request.method === "POST") {
+        try {
+          const rawText = typeof body?.text === "string" ? body.text.trim() : "";
+          if (!rawText) {
+            return new Response(JSON.stringify({ text: "" }), {
+              status: 200,
+              headers: { "Content-Type": "application/json", ...corsHeaders }
+            });
+          }
+          const corrected = await autocorrectTranscript(rawText);
+          return new Response(JSON.stringify({ text: corrected }), {
+            status: 200,
+            headers: { "Content-Type": "application/json", ...corsHeaders }
+          });
+        } catch {
+          return new Response(JSON.stringify({ text: typeof body?.text === "string" ? body.text : "" }), {
+            status: 200,
+            headers: { "Content-Type": "application/json", ...corsHeaders }
+          });
+        }
+      }
+
+      if (url.pathname === "/api/transcribe" && request.method === "POST") {
+        try {
+          const audioBase64Raw = typeof body?.audioBase64 === "string" ? body.audioBase64.trim() : "";
+          if (!audioBase64Raw) {
+            return new Response(JSON.stringify({ error: "Missing audio data" }), {
+              status: 400,
+              headers: { "Content-Type": "application/json", ...corsHeaders }
+            });
+          }
+
+          const mimeType = typeof body?.mimeType === "string" && body.mimeType.trim() ? body.mimeType.trim() : "audio/webm";
+          const language = typeof body?.language === "string" ? body.language.split("-")[0] : "";
+          const base64Clean = audioBase64Raw.includes(",") ? audioBase64Raw.split(",")[1] : audioBase64Raw;
+          const binaryStr = atob(base64Clean);
+          const bytes = new Uint8Array(binaryStr.length);
+          for (let i = 0; i < binaryStr.length; i++) {
+            bytes[i] = binaryStr.charCodeAt(i);
+          }
+
+          if (bytes.byteLength === 0) {
+            return new Response(JSON.stringify({ error: "Empty audio recording" }), {
+              status: 400,
+              headers: { "Content-Type": "application/json", ...corsHeaders }
+            });
+          }
+
+          let transcriptText = "";
+
+          if (env.AI) {
+            try {
+              const whisperRes = await env.AI.run("@cf/openai/whisper", {
+                audio: Array.from(bytes)
+              });
+              transcriptText = typeof whisperRes?.text === "string" ? whisperRes.text.trim() : "";
+            } catch {
+              try {
+                const cfRes = await env.AI.run("@cf/deepgram/nova-3", {
+                  audio: {
+                    body: bytes,
+                    contentType: mimeType
+                  }
+                });
+                transcriptText = cfRes?.results?.channels?.[0]?.alternatives?.[0]?.transcript?.trim() || cfRes?.text?.trim() || "";
+              } catch {
+                void 0;
+              }
+            }
+          }
+
+          if (!transcriptText && env.GROQ_API_KEY) {
+            try {
+              const ext = mimeType.includes("mp4") ? "mp4" : mimeType.includes("ogg") ? "ogg" : mimeType.includes("wav") ? "wav" : "webm";
+              const form = new FormData();
+              form.append("file", new Blob([bytes], { type: mimeType }), `recording.${ext}`);
+              form.append("model", "whisper-large-v3-turbo");
+              form.append("prompt", "Hugging Face, HuggingFace, SumanAI, free resources, GitHub, Python, JavaScript, TypeScript, React, Cloudflare, Workers AI, API, LLM, GPU.");
+              if (language) form.append("language", language);
+
+              const groqRes = await fetch("https://api.groq.com/openai/v1/audio/transcriptions", {
+                method: "POST",
+                headers: { "Authorization": `Bearer ${env.GROQ_API_KEY}` },
+                body: form
+              });
+
+              if (groqRes.ok) {
+                const groqData = await groqRes.json();
+                transcriptText = typeof groqData?.text === "string" ? groqData.text.trim() : "";
+              }
+            } catch {
+              void 0;
+            }
+          }
+
+          if (transcriptText) {
+            transcriptText = await autocorrectTranscript(transcriptText);
+          }
+
+          return new Response(JSON.stringify({ text: transcriptText }), {
+            status: 200,
+            headers: { "Content-Type": "application/json", ...corsHeaders }
+          });
+        } catch (err) {
+          return new Response(JSON.stringify({ error: err?.message || "Transcription failed" }), {
+            status: 500,
+            headers: { "Content-Type": "application/json", ...corsHeaders }
+          });
+        }
+      }
+
       if (url.pathname === "/api/tts") {
         try {
           const text = typeof body?.text === "string" ? body.text.trim() : "";

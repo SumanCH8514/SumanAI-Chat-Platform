@@ -93,7 +93,11 @@ const ChatThread = () => {
   const { selectedModel } = useModel();
 
   const activeChat = chats.find(c => c.id === activeChatId);
+  const chatThreadRef = useRef(null);
   const messagesEndRef = useRef(null);
+  const shouldAutoScrollRef = useRef(true);
+  const prevMessageCountRef = useRef(0);
+  const scrollRafRef = useRef(null);
   const editTextareaRef = useRef(null);
   const lastSpeakClickRef = useRef(0);
   const [copiedIdx, setCopiedIdx] = useState(null);
@@ -122,13 +126,62 @@ const ChatThread = () => {
     downloadImage(src, 'SumanAI', 'jpg');
   };
 
-  const scrollToBottom = () => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  const handleScroll = () => {
+    const el = chatThreadRef.current;
+    if (!el) return;
+    const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
+    shouldAutoScrollRef.current = distanceFromBottom <= 80;
+  };
+
+  const scrollToBottom = (instant = true) => {
+    if (scrollRafRef.current) {
+      cancelAnimationFrame(scrollRafRef.current);
+    }
+    scrollRafRef.current = requestAnimationFrame(() => {
+      const el = chatThreadRef.current;
+      if (el) {
+        if (instant) {
+          el.scrollTop = el.scrollHeight;
+        } else {
+          el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
+        }
+      } else {
+        messagesEndRef.current?.scrollIntoView({ behavior: instant ? 'auto' : 'smooth' });
+      }
+      scrollRafRef.current = null;
+    });
   };
 
   useEffect(() => {
-    scrollToBottom();
+    shouldAutoScrollRef.current = true;
+    prevMessageCountRef.current = 0;
+    scrollToBottom(true);
+  }, [activeChatId]);
+
+  useEffect(() => {
+    const messages = activeChat?.messages || [];
+    const msgCount = messages.length;
+    const lastMsg = msgCount > 0 ? messages[msgCount - 1] : null;
+    const isNewMessage = msgCount > prevMessageCountRef.current;
+
+    if (isNewMessage && lastMsg?.role === 'user') {
+      shouldAutoScrollRef.current = true;
+    }
+
+    prevMessageCountRef.current = msgCount;
+
+    if (shouldAutoScrollRef.current) {
+      scrollToBottom(true);
+    }
   }, [activeChat?.messages]);
+
+  useEffect(() => {
+    return () => {
+      if (scrollRafRef.current) {
+        cancelAnimationFrame(scrollRafRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     if (editingMsgId && editTextareaRef.current) {
@@ -314,7 +367,7 @@ const ChatThread = () => {
   if (!activeChat || activeChat.messages.length === 0) return null;
 
   return (
-    <div className="chat-thread">
+    <div className="chat-thread" ref={chatThreadRef} onScroll={handleScroll}>
       {activeChat.messages.map((msg, idx) => {
         const isUser = msg.role === 'user';
         const previousUserPrompt = activeChat.messages
