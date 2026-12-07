@@ -153,7 +153,11 @@ const Sidebar = ({ onSettingsClick, onLoginClick, isOpen, onClose }) => {
     !searchQuery.trim() || chat.title.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
-  const sortedChats = [...filteredChats].sort((a, b) => (b.isPinned ? 1 : 0) - (a.isPinned ? 1 : 0));
+  const sortedChats = [...filteredChats].sort((a, b) => {
+    const pinDiff = (b.isPinned ? 1 : 0) - (a.isPinned ? 1 : 0);
+    if (pinDiff !== 0) return pinDiff;
+    return (b.updatedAt || b.createdAt || 0) - (a.updatedAt || a.createdAt || 0);
+  });
 
   const showToast = (msg) => {
     setToastMessage(msg);

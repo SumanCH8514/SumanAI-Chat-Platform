@@ -6,6 +6,20 @@ import { getFirebaseAuth } from '../services/firebase';
 
 const getUserId = () => getFirebaseAuth()?.currentUser?.uid;
 
+const getChatActivityTime = (chat) => {
+  if (!chat) return 0;
+  if (typeof chat.updatedAt === 'number' && chat.updatedAt > 0) return chat.updatedAt;
+  if (Array.isArray(chat.messages) && chat.messages.length > 0) {
+    const lastMsg = chat.messages[chat.messages.length - 1];
+    const msgTime = lastMsg?.timestamp || lastMsg?.createdAt;
+    if (typeof msgTime === 'number' && msgTime > 0) return msgTime;
+  }
+  return chat.createdAt || 0;
+};
+
+const bumpAndSortChats = (chats) =>
+  [...chats].sort((a, b) => getChatActivityTime(b) - getChatActivityTime(a));
+
 export const useChatStore = create(
   persist(
     (set, get) => ({
@@ -58,11 +72,13 @@ export const useChatStore = create(
 
       createNewChat: () => {
         const id = uuidv4();
+        const now = Date.now();
         const newChat = {
           id,
           title: 'New Chat',
           messages: [],
-          createdAt: Date.now(),
+          createdAt: now,
+          updatedAt: now,
           isPinned: false,
         };
         set((state) => ({
@@ -108,6 +124,7 @@ export const useChatStore = create(
                 ...chat,
                 title,
                 messages: [...chat.messages, message],
+                updatedAt: Date.now(),
               };
               
               const userId = getUserId();
@@ -117,7 +134,7 @@ export const useChatStore = create(
             }
             return chat;
           });
-          return { chats: updatedChats };
+          return { chats: bumpAndSortChats(updatedChats) };
         });
       },
 
@@ -164,7 +181,7 @@ export const useChatStore = create(
                 ...messages[messages.length - 1],
                 content,
               };
-              const updatedChat = { ...chat, messages };
+              const updatedChat = { ...chat, messages, updatedAt: Date.now() };
               
               const userId = getUserId();
               if (userId) firestoreService.saveChat(userId, updatedChat);
@@ -188,7 +205,7 @@ export const useChatStore = create(
                 ...messages[lastIdx],
                 model,
               };
-              const updatedChat = { ...chat, messages };
+              const updatedChat = { ...chat, messages, updatedAt: Date.now() };
               const userId = getUserId();
               if (userId) firestoreService.saveChat(userId, updatedChat);
               return updatedChat;
@@ -239,7 +256,8 @@ export const useChatStore = create(
             const updatedChat = {
               ...chat,
               title: updatedTitle,
-              messages: newMessages
+              messages: newMessages,
+              updatedAt: Date.now()
             };
             const userId = getUserId();
             if (userId) firestoreService.saveChat(userId, updatedChat);
@@ -247,7 +265,7 @@ export const useChatStore = create(
           });
 
           return {
-            chats: updatedChats,
+            chats: didUpdate ? bumpAndSortChats(updatedChats) : updatedChats,
             isPendingGeneration: didUpdate ? true : s.isPendingGeneration,
             pendingOptions: didUpdate ? {} : s.pendingOptions
           };
@@ -295,7 +313,8 @@ export const useChatStore = create(
             didUpdate = true;
             const updatedChat = {
               ...chat,
-              messages: newMessages
+              messages: newMessages,
+              updatedAt: Date.now()
             };
             const userId = getUserId();
             if (userId) firestoreService.saveChat(userId, updatedChat);
@@ -303,7 +322,7 @@ export const useChatStore = create(
           });
 
           return {
-            chats: updatedChats,
+            chats: didUpdate ? bumpAndSortChats(updatedChats) : updatedChats,
             isPendingGeneration: didUpdate ? true : s.isPendingGeneration,
             pendingOptions: didUpdate ? {} : s.pendingOptions
           };
@@ -476,7 +495,7 @@ export const useChatStore = create(
                 hasLocalUpdatesToPush = true;
               }
 
-              mergedChats.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+              mergedChats.sort((a, b) => getChatActivityTime(b) - getChatActivityTime(a));
 
               if (hasLocalUpdatesToPush && userId) {
                 mergedChats.forEach((c) => {

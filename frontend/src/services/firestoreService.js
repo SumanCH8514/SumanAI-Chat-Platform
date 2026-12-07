@@ -113,7 +113,9 @@ export const firestoreService = {
       const chatsRef = collection(db, 'users', userId, 'chats');
       const q = query(chatsRef, orderBy('createdAt', 'desc'));
       const querySnapshot = await getDocs(q);
-      return querySnapshot.docs.map(doc => doc.data());
+      return querySnapshot.docs
+        .map(doc => doc.data())
+        .sort((a, b) => (b.updatedAt || b.createdAt || 0) - (a.updatedAt || a.createdAt || 0));
     } catch (err) {
       void err;
       return [];
